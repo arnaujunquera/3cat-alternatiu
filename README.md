@@ -1,4 +1,4 @@
-# Ona · 0.2-dev
+# Ona · 0.3-dev
 
 Client Android experimental, privat i no oficial per escoltar Catalunya Ràdio i veure TV3. Android 8.0 (API 26) o posterior.
 
@@ -20,7 +20,7 @@ L'APK signat per a depuració es genera a `app/build/outputs/apk/debug/app-debug
 
 ## Reproducció
 
-- Tant a TV3 com a Catalunya Ràdio, el botó central alterna entre reproducció i pausa. Els quatre botons laterals retrocedeixen o avancen 15 o 60 segons.
+- Tant a TV3 com a Catalunya Ràdio, el botó central alterna entre reproducció i pausa. Les dobles fletxes laterals retrocedeixen o avancen 15 segons. Són els mateixos controls a la pantalla completa de TV3.
 - A Catalunya Ràdio, «Temporitzador» permet triar 1, 5, 15, 30, 45 o 60 minuts. Toca el compte enrere per canviar el termini o desactivar-lo. El servei pausa la ràdio al venciment encara que hagis sortit de l'app o apagat la pantalla. Canviar a TV3 cancel·la el temporitzador.
 - A TV3, «Pantalla completa» obre el vídeo en horitzontal. Toca el vídeo per mostrar o amagar els controls. El botó de reduir o el gest Enrere recuperen la vista normal.
 - Mentre TV3 es reprodueix, prem Inici o el botó de finestra flotant per obrir la imatge en imatge. Enrere des de la vista normal també obre la finestra. Android ha de permetre la imatge en imatge per a Ona.
@@ -28,7 +28,7 @@ L'APK signat per a depuració es genera a `app/build/outputs/apk/debug/app-debug
 La [compilació de la 0.2-dev](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46769772243) correspon al commit `5f33c15`. SHA-256 de l'APK signat: `7118edb08407faa326cd209f5cca83896cdf9bb8432ac170777cbeb691e60cfa`. A l'emulador Android 15, prem Inici un cop acabat el gir a pantalla completa. En una prova, prémer-lo durant el gir va obrir l'escriptori sense activar el PiP.
 
 - Un sol ExoPlayer dins de MediaSessionService gestiona el so, el focus d'àudio i els controls del sistema. La interfície i el PiP fan servir el mateix MediaController. La ràdio pot continuar amb la pantalla apagada.
-- Els salts de ±15 i ±60 segons i la barra fan servir la finestra que comunica Media3. «Tornar al directe» recupera la posició en directe que indica el reproductor.
+- Els salts de ±15 segons i la barra fan servir la finestra que comunica Media3. «Tornar al directe» recupera la posició en directe que indica el reproductor.
 - Les càrregues HLS admeten fins a 12 reintents consecutius amb espera progressiva davant de fallades recuperables. Els errors HTTP 401, 403 i 451 aturen el reintent de càrrega. Després d'un error persistent es pot tornar a seleccionar el canal.
 
 ## Fonts i comprovació dels directes
@@ -51,7 +51,7 @@ Durant les proves, una interrupció controlada del transport va fer passar TV3 d
 
 1. Reprodueix Catalunya Ràdio, bloqueja el mòbil i torna a l'app. Comprova que continua una sola emissió i que els controls del sistema permeten pausar-la.
 2. Alterna ràpidament entre TV3 i ràdio i gira el dispositiu. Comprova que sents només el canal seleccionat.
-3. Prova els quatre salts, la barra i el retorn al directe. Sense finestra temporal els salts i la barra han de quedar desactivats.
+3. Prova els dos salts, la barra i el retorn al directe. Sense finestra temporal els salts i la barra han de quedar desactivats.
 4. Durant TV3, prem Inici i comprova el PiP si està autoritzat al dispositiu.
 5. Talla breument la connexió i recupera-la. Prova també una interrupció llarga i torna a seleccionar el canal si s'esgoten els reintents.
 

@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -21,9 +23,9 @@ internal fun playbackTime(ms: Long): String {
 
 @Composable
 internal fun TransportControls(player: Player, playing: Boolean, seekable: Boolean, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        SeekButton(player, -60, seekable)
-        SeekButton(player, -15, seekable)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically) {
+        SeekButton(player, forward = false, enabled = seekable)
         FilledIconButton(
             onClick = {
                 if (player.playWhenReady && player.playerError == null) player.pause() else {
@@ -31,27 +33,28 @@ internal fun TransportControls(player: Player, playing: Boolean, seekable: Boole
                     player.play()
                 }
             },
-            modifier = Modifier.size(60.dp),
+            modifier = Modifier.size(64.dp),
             enabled = player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
         ) {
             Icon(painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
                 if (playing) "Pausa" else "Reprodueix", Modifier.size(32.dp))
         }
-        SeekButton(player, 15, seekable)
-        SeekButton(player, 60, seekable)
+        SeekButton(player, forward = true, enabled = seekable)
     }
 }
 
 @Composable
-private fun SeekButton(player: Player, seconds: Long, enabled: Boolean) {
-    val amount = kotlin.math.abs(seconds)
-    val description = if (seconds < 0) "Retrocedeix $amount segons" else "Avança $amount segons"
-    FilledTonalIconButton(enabled = enabled, onClick = {
-        seekTarget(player.currentPosition, seconds * 1000, player.duration)?.let(player::seekTo)
+private fun SeekButton(player: Player, forward: Boolean, enabled: Boolean) {
+    val description = if (forward) "Avança 15 segons" else "Retrocedeix 15 segons"
+    IconButton(modifier = Modifier.size(56.dp).semantics { contentDescription = description },
+        enabled = enabled, onClick = {
+        seekTarget(player.currentPosition, if (forward) 15_000L else -15_000L, player.duration)?.let(player::seekTo)
     }) {
-        Text((if (seconds < 0) "−" else "+") + amount,
-            Modifier.clearAndSetSemantics { contentDescription = description },
-            style = MaterialTheme.typography.labelLarge)
+        Column(Modifier.clearAndSetSemantics { }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(painterResource(if (forward) R.drawable.ic_forward_15 else R.drawable.ic_back_15),
+                null, Modifier.size(26.dp))
+            Text("15 s", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -60,6 +63,7 @@ internal fun TimelineControls(p: Player, position: Long, duration: Long, seekabl
     var dragging by remember(p.currentMediaItem?.mediaId) { mutableStateOf<Float?>(null) }
     val fraction = if (seekable) (position.toDouble() / duration).toFloat().coerceIn(0f, 1f) else 0f
     Slider(value = dragging ?: fraction, onValueChange = { dragging = it }, enabled = seekable,
+        modifier = Modifier.semantics { contentDescription = "Posició de reproducció" },
         onValueChangeFinished = {
             val window = p.duration
             if (window > 0 && p.isCurrentMediaItemSeekable && p.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
@@ -69,8 +73,10 @@ internal fun TimelineControls(p: Player, position: Long, duration: Long, seekabl
         })
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(if (seekable) playbackTime(dragging?.let { (it.toDouble() * duration).toLong() } ?: position)
-             else "Sense finestra temporal", style = MaterialTheme.typography.labelMedium)
-        if (seekable) Text(playbackTime(duration), style = MaterialTheme.typography.labelMedium)
+             else "Sense finestra temporal", style = MaterialTheme.typography.labelMedium,
+             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (seekable) Text(playbackTime(duration), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

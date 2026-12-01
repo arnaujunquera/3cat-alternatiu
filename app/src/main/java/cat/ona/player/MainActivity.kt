@@ -20,6 +20,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -118,7 +120,7 @@ class MainActivity : ComponentActivity() {
             }
         }, ContextCompat.getMainExecutor(this))
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            MaterialTheme(colorScheme = OnaColors) {
                 Surface(Modifier.fillMaxSize()) {
                     val p = controller
                     if (p == null) {
@@ -252,64 +254,76 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("ona.", style = MaterialTheme.typography.headlineLarge)
-            Text("Directes", style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Channel.entries.forEach { channel ->
-                    FilterChip(selected = p.currentMediaItem?.mediaId == channel.id,
-                        onClick = { select(channel) }, label = { Text(channel.label) })
+        Box(Modifier.fillMaxSize().systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                OnaHeader()
+                if (active) {
+                    ChannelSwitcher(p.currentMediaItem?.mediaId, ::select)
+                } else {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Tria un canal", style = MaterialTheme.typography.titleLarge)
+                    Channel.entries.forEach { channel -> ChannelPanel(channel) { select(channel) } }
                 }
-            }
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (video) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
-                    Video(p, Modifier.fillMaxSize())
-                    Surface(Modifier.align(Alignment.BottomEnd).padding(6.dp),
-                        shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.75f)) {
-                        Row {
-                            IconButton(enabled = floatingAvailable, onClick = openFloating) {
-                                Icon(painterResource(R.drawable.ic_pip), "Finestra flotant")
-                            }
-                            IconButton(onClick = { fullscreen = true }) {
-                                Icon(painterResource(R.drawable.ic_fullscreen), "Pantalla completa")
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (video) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                        Video(p, Modifier.fillMaxSize())
+                        Surface(Modifier.align(Alignment.BottomEnd).padding(6.dp),
+                            shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.75f)) {
+                            Row {
+                                IconButton(enabled = floatingAvailable, onClick = openFloating) {
+                                    Icon(painterResource(R.drawable.ic_pip), "Finestra flotant")
+                                }
+                                IconButton(onClick = { fullscreen = true }) {
+                                    Icon(painterResource(R.drawable.ic_fullscreen), "Pantalla completa")
+                                }
                             }
                         }
                     }
                 }
-            }
-            Text(p.mediaMetadata.title?.toString() ?: "Tria un canal", style = MaterialTheme.typography.headlineSmall)
-            if (active) {
-                val status = when {
-                    p.playerError != null -> "Reproducció interrompuda"
-                    !p.playWhenReady -> "En pausa"
-                    p.playbackState == Player.STATE_BUFFERING -> "Carregant…"
-                    live && delayFromLive > 0 -> "En diferit: −" + playbackTime(delayFromLive)
-                    live -> "En directe"
-                    else -> "Reproducció"
-                }
-                ElevatedCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(status, style = MaterialTheme.typography.labelLarge)
-                            TextButton(enabled = live && p.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION),
-                                onClick = { p.seekToDefaultPosition() }) { Text("Tornar al directe") }
+                if (active) {
+                    if (!video) ChannelPanel(Channel.RADIO)
+                    val status = when {
+                        p.playerError != null -> "Reproducció interrompuda"
+                        !p.playWhenReady -> "En pausa"
+                        p.playbackState == Player.STATE_BUFFERING -> "Carregant…"
+                        live && delayFromLive > 0 -> "En diferit: −" + playbackTime(delayFromLive)
+                        live -> "En directe"
+                        else -> "Reproducció"
+                    }
+                    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween) {
+                                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Box(Modifier.size(7.dp).background(
+                                        if (p.isPlaying && live && delayFromLive == 0L) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outline, CircleShape))
+                                    Text(status, style = MaterialTheme.typography.labelLarge)
+                                }
+                                TextButton(enabled = live && p.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION),
+                                    onClick = { p.seekToDefaultPosition() }) { Text("Tornar al directe") }
+                            }
+                            TimelineControls(p, position, duration, seekable)
+                            Spacer(Modifier.height(16.dp))
+                            TransportControls(p, playing, seekable, Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(6.dp))
                         }
-                        TransportControls(p, playing, seekable, Modifier.fillMaxWidth())
-                        TimelineControls(p, position, duration, seekable)
+                    }
+                    if (p.currentMediaItem?.mediaId == Channel.RADIO.id) {
+                        val remaining = (p.sessionExtras.getLong(RadioTimer.DEADLINE) - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+                        TimerControl(p, remaining)
                     }
                 }
-                if (p.currentMediaItem?.mediaId == Channel.RADIO.id) {
-                    val remaining = (p.sessionExtras.getLong(RadioTimer.DEADLINE) - SystemClock.elapsedRealtime()).coerceAtLeast(0)
-                    TimerControl(p, remaining)
+                (error ?: p.playerError?.let { "Error de reproducció: " + it.errorCodeName })?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error)
                 }
+                if (!active) Text("Client no oficial de 3Cat", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            (error ?: p.playerError?.let { "Error de reproducció: " + it.errorCodeName })?.let {
-                Text(it, color = MaterialTheme.colorScheme.error)
-            }
-            Text("Client experimental no oficial", style = MaterialTheme.typography.labelSmall)
         }
     }
 }
