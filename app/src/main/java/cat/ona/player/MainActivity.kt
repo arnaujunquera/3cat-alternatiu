@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -25,6 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -55,6 +58,9 @@ class MainActivity : ComponentActivity() {
     private var pip by mutableStateOf(false)
     private var request: Job? = null
     private var revision by mutableIntStateOf(0)
+    private var videoBounds: Rect? = null
+    private var appliedPipBounds: Rect? = null
+    private var appliedAutoEnter: Boolean? = null
     private lateinit var future: com.google.common.util.concurrent.ListenableFuture<MediaController>
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -69,15 +75,21 @@ class MainActivity : ComponentActivity() {
             (p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING)
     }
     private fun updatePip() {
-        if (Build.VERSION.SDK_INT >= 31 && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
-            setPictureInPictureParams(PictureInPictureParams.Builder()
-                .setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(canPip()).build())
-        }
+        if (Build.VERSION.SDK_INT < 31 || isInPictureInPictureMode ||
+            !packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        val auto = canPip()
+        if (auto == appliedAutoEnter && videoBounds == appliedPipBounds) return
+        setPictureInPictureParams(pipParams().setAutoEnterEnabled(auto).build())
+        appliedAutoEnter = auto
+        appliedPipBounds = videoBounds
+    }
+
+    private fun pipParams() = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).apply {
+        videoBounds?.let { setSourceRectHint(it) }
     }
     private fun enterFloating(): Boolean {
         if (!canPip() || isFinishing || isDestroyed) return false
-        val params = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
-        return try { enterPictureInPictureMode(params) } catch (_: IllegalStateException) { false }
+        return try { enterPictureInPictureMode(pipParams().build()) } catch (_: IllegalStateException) { false }
     }
 
     override fun onUserLeaveHint() {
@@ -89,6 +101,10 @@ class MainActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         pip = isInPictureInPictureMode
+        if (!pip) {
+            appliedAutoEnter = null
+            updatePip()
+        }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -143,7 +159,14 @@ class MainActivity : ComponentActivity() {
     private fun Video(p: Player, modifier: Modifier) {
         AndroidView(factory = { context ->
             PlayerView(context).apply { useController = false; player = p }
-        }, modifier = modifier, onReset = null, update = { it.player = p }, onRelease = { it.player = null })
+        }, modifier = modifier.onGloballyPositioned { coordinates ->
+            if (!isInPictureInPictureMode) {
+                val bounds = coordinates.boundsInWindow()
+                videoBounds = Rect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
+                    .takeUnless { it.isEmpty }
+                updatePip()
+            }
+        }, onReset = null, update = { it.player = p }, onRelease = { it.player = null })
     }
     @Composable
     private fun PlayerScreen(p: MediaController) {
@@ -167,7 +190,7 @@ class MainActivity : ComponentActivity() {
         var fullscreen by rememberSaveable { mutableStateOf(false) }
         val expanded = fullscreen && video
         val floatingAvailable = canPip()
-        LaunchedEffect(video) { if (!video) fullscreen = false }
+        LaunchedEffect(video, pip) { if (!video || pip) fullscreen = false }
         DisposableEffect(expanded) {
             val bars = WindowCompat.getInsetsController(this@MainActivity.window, this@MainActivity.window.decorView)
             val previousOrientation = requestedOrientation
@@ -239,7 +262,22 @@ class MainActivity : ComponentActivity() {
                 }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (video) Video(p, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+            if (video) {
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                    Video(p, Modifier.fillMaxSize())
+                    Surface(Modifier.align(Alignment.BottomEnd).padding(6.dp),
+                        shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.75f)) {
+                        Row {
+                            IconButton(enabled = floatingAvailable, onClick = openFloating) {
+                                Icon(painterResource(R.drawable.ic_pip), "Finestra flotant")
+                            }
+                            IconButton(onClick = { fullscreen = true }) {
+                                Icon(painterResource(R.drawable.ic_fullscreen), "Pantalla completa")
+                            }
+                        }
+                    }
+                }
+            }
             Text(p.mediaMetadata.title?.toString() ?: "Tria un canal", style = MaterialTheme.typography.headlineSmall)
             if (active) {
                 val status = when {
@@ -262,18 +300,7 @@ class MainActivity : ComponentActivity() {
                         TimelineControls(p, position, duration, seekable)
                     }
                 }
-                if (video) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { fullscreen = true }) {
-                            Icon(painterResource(R.drawable.ic_fullscreen), null)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Pantalla completa")
-                        }
-                        FilledTonalIconButton(enabled = floatingAvailable, onClick = openFloating) {
-                            Icon(painterResource(R.drawable.ic_pip), "Finestra flotant")
-                        }
-                    }
-                } else if (p.currentMediaItem?.mediaId == Channel.RADIO.id) {
+                if (p.currentMediaItem?.mediaId == Channel.RADIO.id) {
                     val remaining = (p.sessionExtras.getLong(RadioTimer.DEADLINE) - SystemClock.elapsedRealtime()).coerceAtLeast(0)
                     TimerControl(p, remaining)
                 }
