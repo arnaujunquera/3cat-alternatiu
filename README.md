@@ -6,7 +6,9 @@ Client Android experimental, privat i no oficial per escoltar Catalunya Ràdio i
 
 Obre [Android debug a GitHub Actions](https://github.com/arnaujunquera/3cat-alternatiu/actions/workflows/android.yml) amb el compte que té accés al repositori. Entra a l'execució correcta de la versió que vols provar i descarrega l'artefacte **Ona-debug**. Extreu el ZIP, obre `app-debug.apk` al mòbil i autoritza la instal·lació des de l'aplicació amb què l'has obert si Android ho demana.
 
-La [versió 0.2-dev provada](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46769772243/artifacts/15551097011) i la 0.1-dev tenen signatures de depuració diferents. Si tens la 0.1-dev instal·lada, desinstal·la-la abans d'instal·lar la 0.2-dev. Android esborra les dades locals de l'app en desinstal·lar-la.
+Descarrega [Ona 0.3-dev](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46772793051/artifacts/15553086626). Si tens la 0.2-dev, desinstal·la-la abans d'instal·lar la nova versió perquè les signatures de depuració són diferents. Android esborra les dades locals de l'app en desinstal·lar-la.
+
+La [compilació de la 0.3-dev](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46772793051) correspon al commit `1366495`. El SHA-256 de l'APK és `52354dbfe12956fa4beefed556bd2bfc969bf0d78d3c71cd6c63f807f886f651`.
 
 ## Compilació i proves
 
