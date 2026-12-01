@@ -30,6 +30,14 @@ El selector segueix l'ordre de zones del [reproductor de 3Cat](https://statics.3
 
 L'1 de desembre de 2026 la prova de xarxa des de CATALUNYA va obtenir els manifests mestres i les llistes de variants dels dos canals, i una lectura parcial HTTP 206 de cada segment de mostra. TV3 oferia vídeo H.264 i una pista catalana AAC. Catalunya Ràdio oferia AAC sota la zona TOTS. Les dues llistes mostraven 1.200 segments de 6 segons (2 hores de finestra en aquell moment). La disponibilitat i la finestra depenen de 3Cat.
 
+## Resultats del primer APK
+
+La [compilació de `14c7e07`](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46765188481) va passar les 12 proves unitàries. L'[artefacte Ona-debug](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46765188481/artifacts/15549897198) conté l'APK amb SHA-256 `ac04781dbb612eadfad54b66a715cb35d5d420ac6dd90c7568172bcb995dbd4e`. La signatura APK v2 es va verificar amb `apksigner`. Cada runner genera una clau de depuració i Android pot rebutjar una actualització d'una altra compilació si la signatura és diferent.
+
+A l'emulador Android 15 (API 35), l'APK es va instal·lar i MediaSession va arribar a PLAYING amb tots dos directes. Catalunya Ràdio va seguir reproduint-se amb la pantalla apagada. TV3 va entrar en PiP en prémer Inici. Android va registrar una sola pista d'àudio activa d'Ona en aquestes comprovacions. Després de retrocedir 60 segons, la interfície mostrava el diferit respecte del punt de directe de Media3. En prémer «Tornar al directe» va tornar a mostrar «En directe».
+
+Durant les proves, una interrupció controlada del transport va fer passar TV3 de PLAYING a BUFFERING. En restablir-lo va tornar a PLAYING sense intervenció. Com que el DNS de l'emulador no resolia els dominis, les connexions HTTPS reals de l'emulador van passar per un túnel local al mateix ordinador, amb validació TLS a Android i la mateixa sortida territorial. La prova física en un telèfon i l'escolta pels altaveus continuen pendents.
+
 ## Proves al mòbil
 
 1. Reprodueix Catalunya Ràdio, bloqueja el mòbil i torna a l'app. Comprova que continua una sola emissió i que els controls del sistema permeten pausar-la.
