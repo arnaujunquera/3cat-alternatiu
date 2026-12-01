@@ -20,11 +20,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -133,8 +133,13 @@ class MainActivity : ComponentActivity() {
         val duration = p.duration
         val seekable = duration > 0 && p.isCurrentMediaItemSeekable &&
             p.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
-        val offset = p.currentLiveOffset
         val live = p.isCurrentMediaItemLive
+        val window = remember { Timeline.Window() }
+        val timeline = p.currentTimeline
+        val index = p.currentMediaItemIndex
+        val delayFromLive = if (live && index in 0 until timeline.windowCount) {
+            timeshiftMs(position, timeline.getWindow(index, window).defaultPositionMs)
+        } else 0L
         var dragging by remember(p.currentMediaItem?.mediaId) { mutableStateOf<Float?>(null) }
 
         if (pip && video) {
@@ -158,17 +163,17 @@ class MainActivity : ComponentActivity() {
                 Text(when {
                     p.playbackState == Player.STATE_BUFFERING -> "Carregant…"
                     !p.playWhenReady -> "En pausa"
-                    live && offset != C.TIME_UNSET && offset > 20000 -> "En diferit: −" + format(offset)
+                    live && delayFromLive > 0 -> "En diferit: −" + format(delayFromLive)
                     live -> "En directe"
                     else -> "Reproducció"
                 })
                 Slider(value = dragging ?: if (seekable) (position.toDouble() / duration).toFloat().coerceIn(0f,1f) else 0f,
                     onValueChange = { dragging = it }, enabled = seekable,
                     onValueChangeFinished = {
-                        val window = p.duration
-                        if (window > 0 && p.isCurrentMediaItemSeekable &&
+                        val windowDuration = p.duration
+                        if (windowDuration > 0 && p.isCurrentMediaItemSeekable &&
                             p.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
-                            dragging?.let { p.seekTo((it.toDouble() * window).toLong().coerceIn(0L, window)) }
+                            dragging?.let { p.seekTo((it.toDouble() * windowDuration).toLong().coerceIn(0L, windowDuration)) }
                         }
                         dragging = null
                     })
