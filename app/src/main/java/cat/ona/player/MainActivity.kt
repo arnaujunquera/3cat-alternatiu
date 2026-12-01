@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
     private fun Video(p: Player, modifier: Modifier) {
         AndroidView(factory = { context ->
             PlayerView(context).apply { useController = false; player = p }
-        }, modifier = modifier, update = { it.player = p }, onRelease = { it.player = null })
+        }, modifier = modifier, onReset = null, update = { it.player = p }, onRelease = { it.player = null })
     }
     @Composable
     private fun PlayerScreen(p: Player) {
@@ -165,7 +165,11 @@ class MainActivity : ComponentActivity() {
                 Slider(value = dragging ?: if (seekable) (position.toDouble() / duration).toFloat().coerceIn(0f,1f) else 0f,
                     onValueChange = { dragging = it }, enabled = seekable,
                     onValueChangeFinished = {
-                        if (seekable) dragging?.let { p.seekTo((it.toDouble() * p.duration).toLong().coerceIn(0L,p.duration)) }
+                        val window = p.duration
+                        if (window > 0 && p.isCurrentMediaItemSeekable &&
+                            p.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
+                            dragging?.let { p.seekTo((it.toDouble() * window).toLong().coerceIn(0L, window)) }
+                        }
                         dragging = null
                     })
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

@@ -1,25 +1,41 @@
 # Ona · 0.1-dev
 
-Client Android experimental, privat i no oficial per a 3Cat. Desenvolupat amb Kotlin, Jetpack Compose i AndroidX Media3.
+Client Android experimental, privat i no oficial per escoltar Catalunya Ràdio i veure TV3. Android 8.0 (API 26) o posterior.
 
-## Compilació
-JDK 17, Android SDK 35, Gradle 8.9. Obre el directori amb Android Studio o executa `gradle :app:assembleDebug :app:testDebugUnitTest`. APK: `app/build/outputs/apk/debug/app-debug.apk`. Android mínim: 8.0 (API 26). Encara no verificat en dispositiu físic.
+## Instal·lació de l'APK de prova
 
-## Prototip
-- TV3 i Catalunya Ràdio, resolució HLS segons la resposta geogràfica oficial.
-- Una sola instància d'ExoPlayer dins MediaSessionService; la UI es connecta amb MediaController.
-- Àudio en segon pla, focus d'àudio, controls del sistema.
-- Salts de 15/60 segons, barra temporal i tornar al directe quan el stream ho permet.
-- PiP automàtic per vídeo si el dispositiu i els permisos ho permeten.
-- Errors visibles i possibilitat de reintentar seleccionant el canal.
-- Pendents: Chromecast real, catàleg, minireproductor entre pantalles, persistència, proves en dispositiu i verificació de manifests.
+Obre [Android debug a GitHub Actions](https://github.com/arnaujunquera/3cat-alternatiu/actions/workflows/android.yml) amb el compte que té accés al repositori. Entra a l'execució correcta de la versió que vols provar i descarrega l'artefacte **Ona-debug**. Extreu el ZIP, obre `app-debug.apk` al mòbil i autoritza la instal·lació des de l'aplicació amb què l'has obert si Android ho demana.
 
-## Fonts i límits
-La resolució s'inspira en el protocol públic documentat a https://github.com/streamlink/streamlink/blob/master/src/streamlink/plugins/tv3cat.py, amb implementació pròpia. La disponibilitat depèn de 3Cat: https://www.3cat.cat/atencio/com-veure-i-escoltar/. No s'allotja contingut ni s'eludeixen DRM, autenticació o restriccions territorials. API no oficial, pot canviar. La compatibilitat real dels streams i la durada DVR encara s'han de provar.
+## Compilació i proves
 
-## Proves manuals
-1. Obre Catalunya Ràdio, bloqueja el mòbil, torna a l'app: només una font d'àudio.
-2. Canvia ràpidament entre TV3 i ràdio, i gira el dispositiu.
-3. Prova salts i retorn al directe; si no hi ha finestra temporal, els controls han d'estar desactivats.
-4. Durant TV3, prem Inici: comprova PiP; tanca'l i comprova l'estat de reproducció.
-5. Desconnecta i recupera la xarxa; comprova que es mostren errors i que es pot reintentar.
+Calen JDK 17, Android SDK 35 i Gradle 8.9. Des de l'arrel del projecte:
+
+```sh
+gradle :app:assembleDebug :app:testDebugUnitTest
+```
+
+L'APK signat per a depuració es genera a `app/build/outputs/apk/debug/app-debug.apk`. El workflow executa les proves abans de publicar l'artefacte. La [primera execució](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46754021500) es va aturar amb el codi 127 perquè `sdkmanager` no era al PATH. El workflow ara l'invoca des de l'SDK del runner.
+
+## Reproducció
+
+- Un sol ExoPlayer dins de MediaSessionService gestiona el so, el focus d'àudio i els controls del sistema. La interfície i el PiP fan servir el mateix MediaController. La ràdio pot continuar amb la pantalla apagada.
+- Els salts de ±15 i ±60 segons i la barra fan servir la finestra que comunica Media3. «Tornar al directe» recupera la posició en directe que indica el reproductor.
+- Les càrregues HLS admeten fins a 12 reintents consecutius amb espera progressiva davant de fallades recuperables. Els errors HTTP 401, 403 i 451 aturen el reintent de càrrega. Després d'un error persistent es pot tornar a seleccionar el canal.
+
+## Fonts i comprovació dels directes
+
+L'app consulta la [zona de l'oient](https://dinamics.ccma.cat/geo.json) i l'API pública que alimenta els directes de [TV3](https://www.3cat.cat/3cat/directes/tv3/) i [Catalunya Ràdio](https://www.3cat.cat/3cat/directes/catalunya-radio/). La petició és `https://api-media.ccma.cat/pvideo/media.jsp?media=video&versio=vast&idint=CANAL&profile=pc_3cat&desplacament=0`, on CANAL és `tv3` o `cr`.
+
+El selector segueix l'ordre de zones del [reproductor de 3Cat](https://statics.3cat.cat/js/geoZoneHandler.min.js). Dins de Catalunya prioritza CATALUNYA, després ESPANYA i finalment TOTS. Des de la resta d'Espanya admet ESPANYA i TOTS. A la zona internacional només admet TOTS. Si el programa publica drets territorials, la zona de l'oient ha d'estar permesa. Només s'accepten fonts HLS amb HTTPS. L'app no allotja contingut ni obté claus DRM.
+
+L'1 de desembre de 2026 la prova de xarxa des de CATALUNYA va obtenir els manifests mestres i les llistes de variants dels dos canals, i una lectura parcial HTTP 206 de cada segment de mostra. TV3 oferia vídeo H.264 i una pista catalana AAC. Catalunya Ràdio oferia AAC sota la zona TOTS. Les dues llistes mostraven 1.200 segments de 6 segons (2 hores de finestra en aquell moment). La disponibilitat i la finestra depenen de 3Cat.
+
+## Proves al mòbil
+
+1. Reprodueix Catalunya Ràdio, bloqueja el mòbil i torna a l'app. Comprova que continua una sola emissió i que els controls del sistema permeten pausar-la.
+2. Alterna ràpidament entre TV3 i ràdio i gira el dispositiu. Comprova que sents només el canal seleccionat.
+3. Prova els quatre salts, la barra i el retorn al directe. Sense finestra temporal els salts i la barra han de quedar desactivats.
+4. Durant TV3, prem Inici i comprova el PiP si està autoritzat al dispositiu.
+5. Talla breument la connexió i recupera-la. Prova també una interrupció llarga i torna a seleccionar el canal si s'esgoten els reintents.
+
+Queden pendents Chromecast, el catàleg, el cercador, els favorits, l'historial i el minireproductor entre pantalles.

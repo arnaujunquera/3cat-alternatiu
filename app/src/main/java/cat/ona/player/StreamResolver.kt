@@ -19,20 +19,34 @@ object StreamResolver {
         require(geo.isNotBlank()) { "No s'ha pogut determinar la disponibilitat territorial." }
         val url = "https://api-media.ccma.cat/pvideo/media.jsp?media=video&versio=vast&idint=" +
             channel.id + "&profile=pc_3cat&desplacament=0"
-        val payload = JSONObject(read(url)).get("media")
+        selectStream(geo, JSONObject(read(url)))
+    }
+
+    internal fun selectStream(geo: String, response: JSONObject): String {
+        val zones = listOf("CATALUNYA", "ESPANYA", "TOTS")
+        val zoneIndex = zones.indexOf(geo)
+        require(zoneIndex >= 0) { "No s'ha pogut determinar la disponibilitat territorial." }
+        val rights = response.optJSONObject("informacio")?.optJSONObject("arafem")
+            ?.optJSONObject("drets")?.optJSONObject("geo")
+        require(rights == null || rights.optBoolean(geo, false)) {
+            "Aquest programa no està disponible en aquesta ubicació."
+        }
+        val payload = response.opt("media")
         val media = when (payload) {
             is JSONArray -> (0 until payload.length()).mapNotNull { payload.optJSONObject(it) }
             is JSONObject -> listOf(payload)
             else -> emptyList()
         }
-        val stream = media.firstOrNull {
-            it.optString("geo") == geo && it.optString("format").equals("HLS", true)
-        }?.optString("url") ?: error("No hi ha cap directe HLS disponible per a aquesta ubicació.")
+        val stream = zones.drop(zoneIndex).firstNotNullOfOrNull { zone ->
+            media.firstOrNull {
+                it.optString("geo") == zone && it.optString("format").equals("HLS", true)
+            }?.optString("url")
+        } ?: error("No hi ha cap directe HLS disponible per a aquesta ubicació.")
         val parsed = URI(stream)
         require(parsed.scheme == "https" && parsed.host != null && parsed.userInfo == null) {
             "L'adreça del directe no és HTTPS vàlida."
         }
-        stream
+        return stream
     }
 
     private fun read(url: String): String {

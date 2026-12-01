@@ -4,16 +4,31 @@ import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
+import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
+@UnstableApi
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this).build().apply {
+        val retryPolicy = object : DefaultLoadErrorHandlingPolicy(12) {
+            override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorInfo): Long {
+                val http = loadErrorInfo.exception as? InvalidResponseCodeException
+                if (http?.responseCode in listOf(401, 403, 451)) return C.TIME_UNSET
+                return super.getRetryDelayMsFor(loadErrorInfo)
+            }
+        }
+        val sources = DefaultMediaSourceFactory(this).setLoadErrorHandlingPolicy(retryPolicy)
+        val player = ExoPlayer.Builder(this).setMediaSourceFactory(sources)
+            .setWakeMode(C.WAKE_MODE_NETWORK).build().apply {
             setAudioAttributes(AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
