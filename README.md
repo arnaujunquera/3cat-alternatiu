@@ -6,6 +6,8 @@ Client Android experimental, privat i no oficial per escoltar Catalunya Ràdio i
 
 Obre [Android debug a GitHub Actions](https://github.com/arnaujunquera/3cat-alternatiu/actions/workflows/android.yml) amb el compte que té accés al repositori. Entra a l'execució correcta de la versió que vols provar i descarrega l'artefacte **Ona-debug**. Extreu el ZIP, obre `app-debug.apk` al mòbil i autoritza la instal·lació des de l'aplicació amb què l'has obert si Android ho demana.
 
+La [versió 0.2-dev provada](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46769772243/artifacts/15551097011) i la 0.1-dev tenen signatures de depuració diferents. Si tens la 0.1-dev instal·lada, desinstal·la-la abans d'instal·lar la 0.2-dev. Android esborra les dades locals de l'app en desinstal·lar-la.
+
 ## Compilació i proves
 
 Calen JDK 17, Android SDK 35 i Gradle 8.9. Des de l'arrel del projecte:
@@ -22,6 +24,8 @@ L'APK signat per a depuració es genera a `app/build/outputs/apk/debug/app-debug
 - A Catalunya Ràdio, «Temporitzador» permet triar 1, 5, 15, 30, 45 o 60 minuts. Toca el compte enrere per canviar el termini o desactivar-lo. El servei pausa la ràdio al venciment encara que hagis sortit de l'app o apagat la pantalla. Canviar a TV3 cancel·la el temporitzador.
 - A TV3, «Pantalla completa» obre el vídeo en horitzontal. Toca el vídeo per mostrar o amagar els controls. El botó de reduir o el gest Enrere recuperen la vista normal.
 - Mentre TV3 es reprodueix, prem Inici o el botó de finestra flotant per obrir la imatge en imatge. Enrere des de la vista normal també obre la finestra. Android ha de permetre la imatge en imatge per a Ona.
+
+La [compilació de la 0.2-dev](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46769772243) correspon al commit `5f33c15`. SHA-256 de l'APK signat: `7118edb08407faa326cd209f5cca83896cdf9bb8432ac170777cbeb691e60cfa`. A l'emulador Android 15, prem Inici un cop acabat el gir a pantalla completa. En una prova, prémer-lo durant el gir va obrir l'escriptori sense activar el PiP.
 
 - Un sol ExoPlayer dins de MediaSessionService gestiona el so, el focus d'àudio i els controls del sistema. La interfície i el PiP fan servir el mateix MediaController. La ràdio pot continuar amb la pantalla apagada.
 - Els salts de ±15 i ±60 segons i la barra fan servir la finestra que comunica Media3. «Tornar al directe» recupera la posició en directe que indica el reproductor.
