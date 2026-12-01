@@ -10,8 +10,8 @@ android {
         applicationId = "cat.ona.player"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1-dev"
+        versionCode = 2
+        versionName = "0.2-dev"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

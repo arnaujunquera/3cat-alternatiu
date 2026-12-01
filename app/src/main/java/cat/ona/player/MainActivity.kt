@@ -2,23 +2,36 @@ package cat.ona.player
 
 import android.app.PictureInPictureParams
 import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Rational
+import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -41,9 +54,13 @@ class MainActivity : ComponentActivity() {
     private var loading by mutableStateOf(false)
     private var pip by mutableStateOf(false)
     private var request: Job? = null
+    private var revision by mutableIntStateOf(0)
     private lateinit var future: com.google.common.util.concurrent.ListenableFuture<MediaController>
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) { updatePip() }
+        override fun onEvents(player: Player, events: Player.Events) {
+            revision++
+            updatePip()
+        }
     }
     private fun canPip(): Boolean {
         val p = controller ?: return false
@@ -57,10 +74,16 @@ class MainActivity : ComponentActivity() {
                 .setAspectRatio(Rational(16, 9)).setAutoEnterEnabled(canPip()).build())
         }
     }
+    private fun enterFloating(): Boolean {
+        if (!canPip() || isFinishing || isDestroyed) return false
+        val params = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build()
+        return try { enterPictureInPictureMode(params) } catch (_: IllegalStateException) { false }
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if (Build.VERSION.SDK_INT < 31 && canPip()) {
-            enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9)).build())
+            enterFloating()
         }
     }
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
@@ -123,10 +146,10 @@ class MainActivity : ComponentActivity() {
         }, modifier = modifier, onReset = null, update = { it.player = p }, onRelease = { it.player = null })
     }
     @Composable
-    private fun PlayerScreen(p: Player) {
+    private fun PlayerScreen(p: MediaController) {
         var tick by remember { mutableIntStateOf(0) }
         LaunchedEffect(p) { while (true) { tick++; delay(500) } }
-        @Suppress("UNUSED_VARIABLE") val refresh = tick
+        @Suppress("UNUSED_VARIABLE") val refresh = tick + revision
         val video = p.currentMediaItem?.mediaId == Channel.TV3.id
         val active = p.currentMediaItem != null
         val position = p.currentPosition.coerceAtLeast(0)
@@ -140,10 +163,69 @@ class MainActivity : ComponentActivity() {
         val delayFromLive = if (live && index in 0 until timeline.windowCount) {
             timeshiftMs(position, timeline.getWindow(index, window).defaultPositionMs)
         } else 0L
-        var dragging by remember(p.currentMediaItem?.mediaId) { mutableStateOf<Float?>(null) }
+        val playing = p.playWhenReady && p.playerError == null
+        var fullscreen by rememberSaveable { mutableStateOf(false) }
+        val expanded = fullscreen && video
+        val floatingAvailable = canPip()
+        LaunchedEffect(video) { if (!video) fullscreen = false }
+        DisposableEffect(expanded) {
+            val bars = WindowCompat.getInsetsController(this@MainActivity.window, this@MainActivity.window.decorView)
+            val previousOrientation = requestedOrientation
+            val previousBehavior = bars.systemBarsBehavior
+            if (expanded) {
+                bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                bars.hide(WindowInsetsCompat.Type.systemBars())
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+            onDispose {
+                if (expanded) {
+                    bars.show(WindowInsetsCompat.Type.systemBars())
+                    bars.systemBarsBehavior = previousBehavior
+                    requestedOrientation = previousOrientation
+                }
+            }
+        }
+        DisposableEffect(video && playing && !pip) {
+            val keepOn = video && playing && !pip
+            if (keepOn) this@MainActivity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            onDispose { if (keepOn) this@MainActivity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        }
+        BackHandler(enabled = !pip && (expanded || floatingAvailable)) {
+            if (expanded) fullscreen = false else if (!enterFloating()) moveTaskToBack(true)
+        }
+        val openFloating: () -> Unit = {
+            if (!enterFloating()) Toast.makeText(this, "Activa la imatge en imatge per a Ona als ajustos d’Android.", Toast.LENGTH_LONG).show()
+        }
 
         if (pip && video) {
             Video(p, Modifier.fillMaxSize())
+            return
+        }
+        if (expanded) {
+            var controls by remember { mutableStateOf(true) }
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
+                Video(p, Modifier.fillMaxSize())
+                Box(Modifier.matchParentSize().clickable(onClickLabel = if (controls) "Amaga els controls" else "Mostra els controls") {
+                    controls = !controls
+                })
+                if (controls) {
+                    Surface(Modifier.align(Alignment.TopEnd).displayCutoutPadding().padding(8.dp),
+                        shape = MaterialTheme.shapes.large, color = Color.Black.copy(alpha = 0.75f)) {
+                        Row {
+                            IconButton(enabled = floatingAvailable, onClick = openFloating) {
+                                Icon(painterResource(R.drawable.ic_pip), "Finestra flotant")
+                            }
+                            IconButton(onClick = { fullscreen = false }) {
+                                Icon(painterResource(R.drawable.ic_fullscreen_exit), "Surt de pantalla completa")
+                            }
+                        }
+                    }
+                    Surface(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp),
+                        shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.75f)) {
+                        TransportControls(p, playing, seekable, Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(4.dp))
+                    }
+                }
+            }
             return
         }
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -160,51 +242,46 @@ class MainActivity : ComponentActivity() {
             if (video) Video(p, Modifier.fillMaxWidth().aspectRatio(16f / 9f))
             Text(p.mediaMetadata.title?.toString() ?: "Tria un canal", style = MaterialTheme.typography.headlineSmall)
             if (active) {
-                Text(when {
-                    p.playbackState == Player.STATE_BUFFERING -> "Carregant…"
+                val status = when {
+                    p.playerError != null -> "Reproducció interrompuda"
                     !p.playWhenReady -> "En pausa"
-                    live && delayFromLive > 0 -> "En diferit: −" + format(delayFromLive)
+                    p.playbackState == Player.STATE_BUFFERING -> "Carregant…"
+                    live && delayFromLive > 0 -> "En diferit: −" + playbackTime(delayFromLive)
                     live -> "En directe"
                     else -> "Reproducció"
-                })
-                Slider(value = dragging ?: if (seekable) (position.toDouble() / duration).toFloat().coerceIn(0f,1f) else 0f,
-                    onValueChange = { dragging = it }, enabled = seekable,
-                    onValueChangeFinished = {
-                        val windowDuration = p.duration
-                        if (windowDuration > 0 && p.isCurrentMediaItemSeekable &&
-                            p.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
-                            dragging?.let { p.seekTo((it.toDouble() * windowDuration).toLong().coerceIn(0L, windowDuration)) }
-                        }
-                        dragging = null
-                    })
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(if (seekable) format(position) else "Sense finestra temporal")
-                    if (seekable) Text(format(duration))
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf(-60L, -15L, 15L, 60L).forEach { s ->
-                        TextButton(enabled = seekable, onClick = {
-                            seekTarget(p.currentPosition,s*1000,p.duration)?.let { p.seekTo(it) }
-                        }) { Text((if (s>0) "+" else "−") + kotlin.math.abs(s) + " s") }
+                ElevatedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(status, style = MaterialTheme.typography.labelLarge)
+                            TextButton(enabled = live && p.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION),
+                                onClick = { p.seekToDefaultPosition() }) { Text("Tornar al directe") }
+                        }
+                        TransportControls(p, playing, seekable, Modifier.fillMaxWidth())
+                        TimelineControls(p, position, duration, seekable)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { if (p.playWhenReady) p.pause() else {
-                        if (p.playbackState == Player.STATE_IDLE) p.prepare()
-                        p.play()
-                    } }) { Text(if (p.playWhenReady) "Pausa" else "Reprodueix") }
-                    OutlinedButton(enabled = live && p.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION),
-                        onClick = { p.seekToDefaultPosition() }) { Text("Tornar al directe") }
+                if (video) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = { fullscreen = true }) {
+                            Icon(painterResource(R.drawable.ic_fullscreen), null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Pantalla completa")
+                        }
+                        FilledTonalIconButton(enabled = floatingAvailable, onClick = openFloating) {
+                            Icon(painterResource(R.drawable.ic_pip), "Finestra flotant")
+                        }
+                    }
+                } else if (p.currentMediaItem?.mediaId == Channel.RADIO.id) {
+                    val remaining = (p.sessionExtras.getLong(RadioTimer.DEADLINE) - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+                    TimerControl(p, remaining)
                 }
             }
             (error ?: p.playerError?.let { "Error de reproducció: " + it.errorCodeName })?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
             }
-            Text("Client experimental no oficial · 0.1-dev", style = MaterialTheme.typography.labelSmall)
+            Text("Client experimental no oficial", style = MaterialTheme.typography.labelSmall)
         }
-    }
-    private fun format(ms: Long): String {
-        val s = ms.coerceAtLeast(0) / 1000
-        return "%d:%02d".format(s / 60, s % 60)
     }
 }

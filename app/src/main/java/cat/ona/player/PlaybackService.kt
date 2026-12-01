@@ -16,6 +16,7 @@ import androidx.media3.session.MediaSessionService
 @UnstableApi
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private lateinit var timer: RadioTimer
 
     override fun onCreate() {
         super.onCreate()
@@ -37,13 +38,16 @@ class PlaybackService : MediaSessionService() {
         val activity = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        session = MediaSession.Builder(this, player).setSessionActivity(activity).build()
+        timer = RadioTimer(player, packageName)
+        player.addListener(timer)
+        session = MediaSession.Builder(this, player).setSessionActivity(activity).setCallback(timer).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
-        session?.let { it.player.release(); it.release() }
+        timer.cancel()
+        session?.let { it.player.removeListener(timer); it.player.release(); it.release() }
         session = null
         super.onDestroy()
     }

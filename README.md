@@ -1,4 +1,4 @@
-# Ona · 0.1-dev
+# Ona · 0.2-dev
 
 Client Android experimental, privat i no oficial per escoltar Catalunya Ràdio i veure TV3. Android 8.0 (API 26) o posterior.
 
@@ -17,6 +17,11 @@ gradle :app:assembleDebug :app:testDebugUnitTest
 L'APK signat per a depuració es genera a `app/build/outputs/apk/debug/app-debug.apk`. El workflow executa les proves abans de publicar l'artefacte. La [primera execució](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46754021500) es va aturar amb el codi 127 perquè `sdkmanager` no era al PATH. El workflow ara l'invoca des de l'SDK del runner.
 
 ## Reproducció
+
+- Tant a TV3 com a Catalunya Ràdio, el botó central alterna entre reproducció i pausa. Els quatre botons laterals retrocedeixen o avancen 15 o 60 segons.
+- A Catalunya Ràdio, «Temporitzador» permet triar 1, 5, 15, 30, 45 o 60 minuts. Toca el compte enrere per canviar el termini o desactivar-lo. El servei pausa la ràdio al venciment encara que hagis sortit de l'app o apagat la pantalla. Canviar a TV3 cancel·la el temporitzador.
+- A TV3, «Pantalla completa» obre el vídeo en horitzontal. Toca el vídeo per mostrar o amagar els controls. El botó de reduir o el gest Enrere recuperen la vista normal.
+- Mentre TV3 es reprodueix, prem Inici o el botó de finestra flotant per obrir la imatge en imatge. Enrere des de la vista normal també obre la finestra. Android ha de permetre la imatge en imatge per a Ona.
 
 - Un sol ExoPlayer dins de MediaSessionService gestiona el so, el focus d'àudio i els controls del sistema. La interfície i el PiP fan servir el mateix MediaController. La ràdio pot continuar amb la pantalla apagada.
 - Els salts de ±15 i ±60 segons i la barra fan servir la finestra que comunica Media3. «Tornar al directe» recupera la posició en directe que indica el reproductor.
