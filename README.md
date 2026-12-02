@@ -63,5 +63,6 @@ Durant les proves, una interrupció controlada del transport va fer passar TV3 d
 - [ ] **Controls del directe.** A TV i ràdio, quan la reproducció sigui al punt de directe, mostrar un únic indicador «En directe» sense acció i desactivar «Avança 15 segons». Quan la reproducció quedi en diferit, l'indicador passarà a ser el botó «Tornar al directe» i es recuperarà l'avanç, limitat al punt de directe.
 - [ ] **Més canals en directe.** Afegir un selector «Més canals» i permetre triar quins apareixen a l'inici.
 - [ ] **Chromecast.** Enviar TV o ràdio al televisor, controlar la reproducció des del mòbil i evitar l'àudio duplicat en connectar o desconnectar.
+- [ ] **Icones de l’aplicació.** Crear una icona adaptativa pròpia d’Ona per a la pantalla d’inici i el calaix d’aplicacions d’Android.
 
 Per a més endavant queden el catàleg de sèries i pòdcasts, el cercador, els favorits del catàleg, l'historial i el minireproductor entre pantalles.
