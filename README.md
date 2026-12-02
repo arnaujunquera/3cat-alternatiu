@@ -63,6 +63,7 @@ Durant les proves, una interrupció controlada del transport va fer passar TV3 d
 
 - [ ] **Controls del directe.** A TV i ràdio, amagar «Tornar al directe» i desactivar «Avança 15 segons» quan la reproducció sigui al punt de directe. En diferit, mostrar «Tornar al directe» i habilitar l’avanç de 15 segons fins al punt de directe.
 - [ ] **Corregir el comptador «En diferit».** Durant la reproducció, el retard mostrat passa de −22:45 a −22:40, torna a −22:45 i repeteix el cicle. A velocitat normal i sense pauses ni salts, el comptador ha de reflectir la distància real al directe i mantenir-se estable mentre aquesta distància es mantingui.
+- [ ] **Programa en emissió.** Valorar mostrar el nom del programa que s'està emetent a cada canal de TV o ràdio i actualitzar-lo quan canviï, segons la informació disponible de 3Cat.
 - [ ] **Més canals en directe.** Afegir un selector «Més canals» i permetre triar quins apareixen a l'inici.
 - [ ] **Chromecast.** Enviar TV o ràdio al televisor, controlar la reproducció des del mòbil i evitar l'àudio duplicat en connectar o desconnectar.
 - [ ] **Reescriure el README.** Obrir amb una descripció breu d’Ona, l’enllaç a l’APK vigent i els passos per instal·lar-lo o actualitzar-lo. Resumir les funcions disponibles, conservar les instruccions de compilació i proves, i retirar els detalls obsolets de les primeres compilacions.
