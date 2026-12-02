@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
@@ -348,8 +349,19 @@ class MainActivity : AppCompatActivity() {
                                         else MaterialTheme.colorScheme.outline, CircleShape))
                                     Text(status, style = MaterialTheme.typography.labelLarge)
                                 }
-                                if (live && delayFromLive > 0 && seekable) TextButton(enabled = p.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION),
-                                    onClick = { p.seekToDefaultPosition() }) { Text("Tornar al directe") }
+                                val showReturn = live && delayFromLive > 0 && seekable
+                                TextButton(
+                                    onClick = { p.seekToDefaultPosition() },
+                                    enabled = showReturn && p.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION),
+                                    modifier = Modifier.layout { measurable, constraints ->
+                                        // Keep the measured slot at every font size. An unplaced button
+                                        // is neither drawn nor exposed as an accessibility action.
+                                        val button = measurable.measure(constraints)
+                                        layout(button.width, button.height) {
+                                            if (showReturn) button.placeRelative(0, 0)
+                                        }
+                                    }
+                                ) { Text("Tornar al directe") }
                             }
                             TimelineControls(p, position, liveEnd, seekable && liveEnd > 0)
                             Spacer(Modifier.height(16.dp))
