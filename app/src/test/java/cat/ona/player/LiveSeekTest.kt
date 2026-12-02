@@ -16,6 +16,14 @@ class LiveSeekTest {
         assertEquals(51_000L, timeshiftMs(124_000 - 30_000, pausedLive))
     }
 
+    @Test fun returningToLiveUsesThePublishedSeekTarget() {
+        val clock = LiveEdgeClock()
+        clock.position(0, 100_000, 120_000, 0)
+        assertEquals(107_000L, clock.position(0, 100_000, 120_000, 7_000))
+        clock.reset()
+        assertEquals(100_000L, clock.position(0, 100_000, 120_000, 7_000))
+    }
+
     @Test fun clampsAtStart() = assertEquals(0L, seekTarget(5000, -15000, 60000))
     @Test fun clampsAtEnd() = assertEquals(60000L, seekTarget(55000, 15000, 60000))
     @Test fun movesInsideWindow() = assertEquals(30000L, seekTarget(15000, 15000, 60000))

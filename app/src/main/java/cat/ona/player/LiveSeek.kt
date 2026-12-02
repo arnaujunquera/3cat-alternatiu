@@ -11,6 +11,8 @@ internal class LiveEdgeClock {
     private var anchorPosition: Long? = null
     private var anchorTime = 0L
 
+    fun reset() { anchorPosition = null }
+
     fun position(origin: Long, default: Long, duration: Long, now: Long): Long {
         val published = origin + default
         val estimated = anchorPosition?.let { it + (now - anchorTime) }

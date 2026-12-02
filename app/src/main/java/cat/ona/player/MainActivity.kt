@@ -351,7 +351,10 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 val showReturn = live && delayFromLive > 0 && seekable
                                 TextButton(
-                                    onClick = { p.seekToDefaultPosition() },
+                                    onClick = {
+                                        clock.reset()
+                                        p.seekToDefaultPosition()
+                                    },
                                     enabled = showReturn && p.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION),
                                     modifier = Modifier.layout { measurable, constraints ->
                                         // Keep the measured slot at every font size. An unplaced button
