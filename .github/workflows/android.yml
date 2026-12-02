@@ -1,4 +1,4 @@
-name: Android debug
+name: Android APK
 on:
   push:
     branches: [main]
@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,10 +20,34 @@ jobs:
           gradle-version: '8.9'
       - name: Install Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
-      - name: Build and test
-        run: gradle :app:assembleDebug :app:testDebugUnitTest --stacktrace
+      - name: Build and test release
+        run: gradle :app:testReleaseUnitTest :app:assembleRelease --stacktrace
+      - name: Sign and verify APK
+        shell: bash
+        env:
+          ONA_KEYSTORE_BASE64: ${{ secrets.ONA_KEYSTORE_BASE64 }}
+          ONA_KEYSTORE_PASSWORD: ${{ secrets.ONA_KEYSTORE_PASSWORD }}
+          EXPECTED_CERT_SHA256: d11feb8ba8b15d864539e04abab251a923d35a4b871dc7cace7dcf2bebc9f17e
+        run: |
+          set -euo pipefail
+          : "${ONA_KEYSTORE_BASE64:?Missing signing keystore}" "${ONA_KEYSTORE_PASSWORD:?Missing keystore password}"
+          umask 077
+          keystore="$(mktemp "$RUNNER_TEMP/ona.XXXXXXXX")"
+          trap 'rm -f -- "$keystore"' EXIT
+          printf '%s' "$ONA_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          unset ONA_KEYSTORE_BASE64
+
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          aligned="$RUNNER_TEMP/ona-aligned.apk"
+          "$tools/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$aligned"
+          "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-key-alias ona \
+            --ks-pass env:ONA_KEYSTORE_PASSWORD --key-pass env:ONA_KEYSTORE_PASSWORD \
+            --out Ona.apk "$aligned"
+          unset ONA_KEYSTORE_PASSWORD
+          cert="$("$tools/apksigner" verify --print-certs Ona.apk | awk '/certificate SHA-256 digest:/ {print $NF}')"
+          [[ "$cert" == "$EXPECTED_CERT_SHA256" ]] || { echo "Unexpected APK signing certificate" >&2; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
-          name: Ona-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Ona-Android
+          path: Ona.apk
           if-no-files-found: error
