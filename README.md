@@ -1,14 +1,12 @@
-# Ona · 0.3-dev
+# Ona · 0.4.0
 
 Client Android experimental, privat i no oficial per escoltar Catalunya Ràdio i veure TV3. Android 8.0 (API 26) o posterior.
 
 ## Instal·lació de l'APK de prova
 
-Obre [Android debug a GitHub Actions](https://github.com/arnaujunquera/3cat-alternatiu/actions/workflows/android.yml) amb el compte que té accés al repositori. Entra a l'execució correcta de la versió que vols provar i descarrega l'artefacte **Ona-debug**. Extreu el ZIP, obre `app-debug.apk` al mòbil i autoritza la instal·lació des de l'aplicació amb què l'has obert si Android ho demana.
+Descarrega [Ona 0.4.0](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46839123983/artifacts/15584545182) amb el compte que té accés al repositori. Extreu el ZIP, obre `Ona.apk` al mòbil i autoritza la instal·lació des de l'aplicació amb què l'has obert si Android ho demana. Les versions posteriors es publiquen a [Android APK a GitHub Actions](https://github.com/arnaujunquera/3cat-alternatiu/actions/workflows/android.yml) amb el nom d'artefacte **Ona-Android**.
 
-Descarrega [Ona 0.3-dev](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46772793051/artifacts/15553086626). Si tens la 0.2-dev, desinstal·la-la abans d'instal·lar la nova versió perquè les signatures de depuració són diferents. Android esborra les dades locals de l'app en desinstal·lar-la.
-
-La [compilació de la 0.3-dev](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46772793051) correspon al commit `1366495`. El SHA-256 de l'APK és `52354dbfe12956fa4beefed556bd2bfc969bf0d78d3c71cd6c63f807f886f651`.
+Si tens una versió anterior amb signatura de depuració (com la 0.3-dev distribuïda), cal desinstal·lar-la una vegada abans d'instal·lar la 0.4.0. Android esborra les dades locals en aquest pas. A partir de la 0.4.0, obre l'APK nou i tria **Actualitza**. La icona d'Ona té quatre barres corall sobre fons fosc i admet el color del tema als llançadors compatibles.
 
 ## Compilació i proves
 
@@ -18,7 +16,11 @@ Calen JDK 17, Android SDK 35 i Gradle 8.9. Des de l'arrel del projecte:
 gradle :app:assembleDebug :app:testDebugUnitTest
 ```
 
-L'APK signat per a depuració es genera a `app/build/outputs/apk/debug/app-debug.apk`. El workflow executa les proves abans de publicar l'artefacte. La [primera execució](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46754021500) es va aturar amb el codi 127 perquè `sdkmanager` no era al PATH. El workflow ara l'invoca des de l'SDK del runner.
+La compilació local de depuració genera `app/build/outputs/apk/debug/app-debug.apk` amb la clau local del desenvolupador. Per distribuir una versió, incrementa `versionCode` a `app/build.gradle.kts`. A `main`, el workflow compila i prova la variant `release`, alinea l'APK i el signa amb `apksigner`. Només publica l'artefacte si el certificat coincideix amb l'empremta SHA-256 prevista.
+
+El paquet és `cat.ona.player`. L'empremta SHA-256 del certificat de distribució és `d11feb8ba8b15d864539e04abab251a923d35a4b871dc7cace7dcf2bebc9f17e`. Per recuperar la signatura, restaura els secrets d'Actions `ONA_KEYSTORE_BASE64` (el PKCS#12 original codificat en Base64, àlies `ona`) i `ONA_KEYSTORE_PASSWORD` (la seva contrasenya).
+
+A Android 15 s'ha comprovat l'actualització entre dues compilacions independents amb aquesta clau, del `versionCode` 3 al 4. Android ha conservat un fitxer de dades de l'app i la preferència de finestra flotant.
 
 ## Reproducció
 
@@ -43,7 +45,7 @@ L'1 de desembre de 2026 la prova de xarxa des de CATALUNYA va obtenir els manife
 
 ## Resultats del primer APK
 
-La [compilació de `14c7e07`](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46765188481) va passar les 12 proves unitàries. L'[artefacte Ona-debug](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46765188481/artifacts/15549897198) conté l'APK amb SHA-256 `ac04781dbb612eadfad54b66a715cb35d5d420ac6dd90c7568172bcb995dbd4e`. La signatura APK v2 es va verificar amb `apksigner`. Cada runner genera una clau de depuració i Android pot rebutjar una actualització d'una altra compilació si la signatura és diferent.
+La [compilació de `14c7e07`](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46765188481) va passar les 12 proves unitàries. L'[artefacte Ona-debug](https://github.com/arnaujunquera/3cat-alternatiu/actions/runs/46765188481/artifacts/15549897198) conté l'APK amb SHA-256 `ac04781dbb612eadfad54b66a715cb35d5d420ac6dd90c7568172bcb995dbd4e`. La signatura APK v2 es va verificar amb `apksigner`. A les primeres compilacions, cada runner generava una clau de depuració diferent.
 
 A l'emulador Android 15 (API 35), l'APK es va instal·lar i MediaSession va arribar a PLAYING amb tots dos directes. Catalunya Ràdio va seguir reproduint-se amb la pantalla apagada. TV3 va entrar en PiP en prémer Inici. Android va registrar una sola pista d'àudio activa d'Ona en aquestes comprovacions. Després de retrocedir 60 segons, la interfície mostrava el diferit respecte del punt de directe de Media3. En prémer «Tornar al directe» va tornar a mostrar «En directe».
 
@@ -59,11 +61,9 @@ Durant les proves, una interrupció controlada del transport va fer passar TV3 d
 
 ## Millores pendents
 
-- [ ] **Signatura estable dels APK.** Permetre que Android actualitzi Ona conservant les dades de l'app.
 - [ ] **Controls del directe.** A TV i ràdio, amagar «Tornar al directe» i desactivar «Avança 15 segons» quan la reproducció sigui al punt de directe. En diferit, mostrar «Tornar al directe» i habilitar l’avanç de 15 segons fins al punt de directe.
 - [ ] **Més canals en directe.** Afegir un selector «Més canals» i permetre triar quins apareixen a l'inici.
 - [ ] **Chromecast.** Enviar TV o ràdio al televisor, controlar la reproducció des del mòbil i evitar l'àudio duplicat en connectar o desconnectar.
-- [ ] **Icones de l’aplicació.** Crear una icona adaptativa pròpia d’Ona per a la pantalla d’inici i el calaix d’aplicacions d’Android.
 - [ ] **Reescriure el README.** Obrir amb una descripció breu d’Ona, l’enllaç a l’APK vigent i els passos per instal·lar-lo o actualitzar-lo. Resumir les funcions disponibles, conservar les instruccions de compilació i proves, i retirar els detalls obsolets de les primeres compilacions.
 
 Per a més endavant queden el catàleg de sèries i pòdcasts, el cercador, els favorits del catàleg, l'historial i el minireproductor entre pantalles.
