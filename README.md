@@ -64,5 +64,6 @@ Durant les proves, una interrupció controlada del transport va fer passar TV3 d
 - [ ] **Més canals en directe.** Afegir un selector «Més canals» i permetre triar quins apareixen a l'inici.
 - [ ] **Chromecast.** Enviar TV o ràdio al televisor, controlar la reproducció des del mòbil i evitar l'àudio duplicat en connectar o desconnectar.
 - [ ] **Icones de l’aplicació.** Crear una icona adaptativa pròpia d’Ona per a la pantalla d’inici i el calaix d’aplicacions d’Android.
+- [ ] **Reescriure el README.** Obrir amb una descripció breu d’Ona, l’enllaç a l’APK vigent i els passos per instal·lar-lo o actualitzar-lo. Resumir les funcions disponibles, conservar les instruccions de compilació i proves, i retirar els detalls obsolets de les primeres compilacions.
 
 Per a més endavant queden el catàleg de sèries i pòdcasts, el cercador, els favorits del catàleg, l'historial i el minireproductor entre pantalles.
