@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         pip = isInPictureInPictureMode
         CastContext.getSharedInstance(this, java.util.concurrent.ForkJoinPool.commonPool())
-            .addOnSuccessListener(this) { castReady = true }
+            .addOnSuccessListener { if (!isDestroyed) castReady = true }
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         future = MediaController.Builder(this, token).buildAsync()
         future.addListener({

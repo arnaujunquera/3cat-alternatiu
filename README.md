@@ -6,7 +6,7 @@ Ona és una aplicació Android privada i no oficial per seguir els directes de t
 
 ## Escoltar i mirar
 
-- Toca un canal per començar. A **Més canals**, toca el nom per reproduir-lo o marca la casella per tenir-lo a l’inici. TV3 i Catalunya Ràdio hi apareixen d’entrada.
+- Toca un canal per començar. A **Més canals**, toca el nom per reproduir-lo o marca la casella per tenir-lo a l’inici. TV3 i Catalunya Ràdio hi apareixen d’entrada. També hi trobaràs 3CatInfo, Esport3, SX3, 33, iCat, Catalunya Música i Catalunya Informació.
 - **Ara en antena** mostra el programa que 3Cat anuncia en aquell moment, també quan escoltes en diferit. La informació s’actualitza cada minut mentre la pantalla d’Ona és visible.
 - Quan hi ha una finestra temporal disponible, pots arrossegar la barra o fer salts de 15 segons. En diferit apareix **Tornar al directe**. En arribar al directe desapareix i el salt endavant queda desactivat.
 - La ràdio continua amb la pantalla apagada. **Temporitzador** permet pausar-la al cap d’1, 5, 15, 30, 45 o 60 minuts. En canviar a televisió es cancel·la.

@@ -12,8 +12,10 @@ enum class Channel(val id: String, val label: String, val video: Boolean) {
     TV3("tv3", "TV3", true),
     RADIO("cr", "Catalunya Ràdio", false),
     INFO_TV("324", "3CatInfo", true),
+    ESPORT3("esport3", "Esport3", true),
     SX3("super3", "SX3", true),
     CANAL33("c33", "33", true),
+    ICAT("ic", "iCat", false),
     MUSICA("cm", "Catalunya Música", false),
     INFO_RADIO("ci", "Catalunya Informació", false);
 

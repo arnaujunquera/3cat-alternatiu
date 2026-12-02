@@ -78,7 +78,7 @@ private class LiveItemConverter : MediaItemConverter {
     override fun toMediaQueueItem(mediaItem: MediaItem): MediaQueueItem {
         val original = requireNotNull(delegate.toMediaQueueItem(mediaItem).media)
         val info = MediaInfo.Builder(original.contentId)
-            .setContentUrl(original.contentUrl).setContentType(original.contentType)
+            .setContentUrl(requireNotNull(mediaItem.localConfiguration).uri.toString()).setContentType(original.contentType)
             .setMetadata(original.metadata).setCustomData(original.customData)
             .setStreamType(MediaInfo.STREAM_TYPE_LIVE).build()
         return MediaQueueItem.Builder(info).setAutoplay(autoplay).build()

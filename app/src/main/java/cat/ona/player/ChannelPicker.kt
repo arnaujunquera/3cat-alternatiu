@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ChannelPicker(pinned: Set<String>, onPin: (Channel) -> Unit,
                           onPlay: (Channel) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Text("Més canals", style = MaterialTheme.typography.headlineSmall)
             Text("Toca un canal per reproduir-lo. Marca els que vols a l’inici.",
