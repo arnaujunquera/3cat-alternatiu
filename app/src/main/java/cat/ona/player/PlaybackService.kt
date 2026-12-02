@@ -16,6 +16,8 @@ import androidx.media3.session.MediaSessionService
 @UnstableApi
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private lateinit var local: ExoPlayer
+    private var cast: CastPlayback? = null
     private lateinit var timer: RadioTimer
 
     override fun onCreate() {
@@ -38,16 +40,24 @@ class PlaybackService : MediaSessionService() {
         val activity = PendingIntent.getActivity(this, 0,
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        timer = RadioTimer(player, packageName)
+        local = player
+        timer = RadioTimer(packageName)
         player.addListener(timer)
         session = MediaSession.Builder(this, player).setSessionActivity(activity).setCallback(timer).build()
+        com.google.android.gms.cast.framework.CastContext.getSharedInstance(this, java.util.concurrent.ForkJoinPool.commonPool())
+            .addOnSuccessListener { context ->
+                session?.let { cast = CastPlayback(context, it, local, timer) }
+            }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
         timer.cancel()
-        session?.let { it.player.removeListener(timer); it.player.release(); it.release() }
+        session?.release()
+        cast?.release()
+        local.removeListener(timer)
+        local.release()
         session = null
         super.onDestroy()
     }

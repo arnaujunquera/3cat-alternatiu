@@ -1,5 +1,7 @@
 package cat.ona.player
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -33,7 +35,7 @@ internal val OnaColors = darkColorScheme(
 )
 
 @Composable
-internal fun OnaHeader() {
+internal fun OnaHeader(onMore: () -> Unit, castButton: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(30.dp)) {
             listOf(0.35f, 0.72f, 1f, 0.53f).forEachIndexed { index, height ->
@@ -46,21 +48,22 @@ internal fun OnaHeader() {
         Spacer(Modifier.width(8.dp))
         Text("ona.", fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-2).sp)
         Spacer(Modifier.weight(1f))
-        Text("Directes", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = onMore) { Text("Més canals") }
+        castButton()
     }
 }
 
 @Composable
-internal fun ChannelSwitcher(current: String?, onSelect: (Channel) -> Unit) {
+internal fun ChannelSwitcher(channels: List<Channel>, current: String?, onSelect: (Channel) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(Modifier.fillMaxWidth().clip(shape).background(MaterialTheme.colorScheme.surfaceContainer)
-        .selectableGroup().padding(4.dp)) {
-        Channel.entries.forEach { channel ->
+        .horizontalScroll(rememberScrollState()).selectableGroup().padding(4.dp)) {
+        channels.forEach { channel ->
             val selected = current == channel.id
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+            Box(Modifier.clip(RoundedCornerShape(12.dp))
                 .background(if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
                 .selectable(selected, role = Role.Tab, onClick = { onSelect(channel) })
-                .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 6.dp),
+                .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center) {
                 Text(channel.label, style = MaterialTheme.typography.labelLarge,
                     color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)

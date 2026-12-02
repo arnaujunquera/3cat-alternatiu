@@ -10,16 +10,36 @@ import java.net.URI
 
 enum class Channel(val id: String, val label: String, val video: Boolean) {
     TV3("tv3", "TV3", true),
-    RADIO("cr", "Catalunya Ràdio", false)
+    RADIO("cr", "Catalunya Ràdio", false),
+    INFO_TV("324", "3CatInfo", true),
+    SX3("super3", "SX3", true),
+    CANAL33("c33", "33", true),
+    MUSICA("cm", "Catalunya Música", false),
+    INFO_RADIO("ci", "Catalunya Informació", false);
+
+    companion object {
+        val defaults = setOf(TV3.id, RADIO.id)
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id }
+    }
 }
 
 object StreamResolver {
-    suspend fun resolve(channel: Channel): String = withContext(Dispatchers.IO) {
+    data class Broadcast(val url: String, val programme: String?)
+
+    suspend fun resolve(channel: Channel): Broadcast = withContext(Dispatchers.IO) {
         val geo = JSONObject(read("https://dinamics.ccma.cat/geo.json")).getString("geo")
         require(geo.isNotBlank()) { "No s'ha pogut determinar la disponibilitat territorial." }
         val url = "https://api-media.ccma.cat/pvideo/media.jsp?media=video&versio=vast&idint=" +
             channel.id + "&profile=pc_3cat&desplacament=0"
-        selectStream(geo, JSONObject(read(url)))
+        val response = JSONObject(read(url))
+        Broadcast(selectStream(geo, response), programme(response))
+    }
+
+    internal fun programme(response: JSONObject): String? {
+        val now = response.optJSONObject("informacio")?.optJSONObject("arafem") ?: return null
+        return listOf("programa", "titol").firstNotNullOfOrNull { key ->
+            (now.opt(key) as? String)?.trim()?.takeIf { it.isNotEmpty() }
+        }
     }
 
     internal fun selectStream(geo: String, response: JSONObject): String {

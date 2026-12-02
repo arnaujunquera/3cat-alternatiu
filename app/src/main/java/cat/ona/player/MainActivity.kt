@@ -12,7 +12,14 @@ import android.os.SystemClock
 import android.util.Rational
 import android.view.WindowManager
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
+import androidx.mediarouter.app.MediaRouteButton
+import com.google.android.gms.cast.framework.CastButtonFactory
+import com.google.android.gms.cast.framework.CastContext
+import androidx.media3.common.DeviceInfo
+import androidx.media3.common.C
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -53,11 +60,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @UnstableApi
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private var controller by mutableStateOf<MediaController?>(null)
     private var error by mutableStateOf<String?>(null)
     private var loading by mutableStateOf(false)
     private var pip by mutableStateOf(false)
+    private var castReady by mutableStateOf(false)
     private var request: Job? = null
     private var revision by mutableIntStateOf(0)
     private var videoBounds: Rect? = null
@@ -73,7 +81,8 @@ class MainActivity : ComponentActivity() {
     private fun canPip(): Boolean {
         val p = controller ?: return false
         return packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
-            p.currentMediaItem?.mediaId == Channel.TV3.id && p.playWhenReady &&
+            Channel.fromId(p.currentMediaItem?.mediaId)?.video == true &&
+            p.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_LOCAL && p.playWhenReady &&
             (p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING)
     }
     private fun updatePip() {
@@ -111,6 +120,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pip = isInPictureInPictureMode
+        CastContext.getSharedInstance(this, java.util.concurrent.ForkJoinPool.commonPool())
+            .addOnSuccessListener(this) { castReady = true }
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         future = MediaController.Builder(this, token).buildAsync()
         future.addListener({
@@ -139,10 +150,10 @@ class MainActivity : ComponentActivity() {
         loading = true
         request = lifecycleScope.launch {
             try {
-                val url = StreamResolver.resolve(channel)
-                val item = MediaItem.Builder().setMediaId(channel.id).setUri(url)
+                val broadcast = StreamResolver.resolve(channel)
+                val item = MediaItem.Builder().setMediaId(channel.id).setUri(broadcast.url)
                     .setMimeType(MimeTypes.APPLICATION_M3U8)
-                    .setMediaMetadata(MediaMetadata.Builder().setTitle(channel.label).build()).build()
+                    .setMediaMetadata(MediaMetadata.Builder().setTitle(channel.label).setSubtitle(broadcast.programme).build()).build()
                 p.setMediaItem(item)
                 p.prepare()
                 p.play()
@@ -176,7 +187,24 @@ class MainActivity : ComponentActivity() {
         var tick by remember { mutableIntStateOf(0) }
         LaunchedEffect(p) { while (true) { tick++; delay(500) } }
         @Suppress("UNUSED_VARIABLE") val refresh = tick + revision
-        val video = p.currentMediaItem?.mediaId == Channel.TV3.id
+        val channel = Channel.fromId(p.currentMediaItem?.mediaId)
+        val remote = p.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
+        val video = channel?.video == true && !remote
+        val prefs = remember { getSharedPreferences("channels", MODE_PRIVATE) }
+        var pinned by remember { mutableStateOf(prefs.getStringSet("home", Channel.defaults)?.toSet() ?: Channel.defaults) }
+        var picker by rememberSaveable { mutableStateOf(false) }
+        val home = Channel.entries.filter { it.id in pinned }
+        var programme by remember(channel) { mutableStateOf(p.mediaMetadata.subtitle?.toString()) }
+        LaunchedEffect(channel) {
+            if (channel != null) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    programme = try { StreamResolver.resolve(channel).programme }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null }
+                    delay(60_000)
+                }
+            }
+        }
         val active = p.currentMediaItem != null
         val position = p.currentPosition.coerceAtLeast(0)
         val duration = p.duration
@@ -186,9 +214,14 @@ class MainActivity : ComponentActivity() {
         val window = remember { Timeline.Window() }
         val timeline = p.currentTimeline
         val index = p.currentMediaItemIndex
-        val delayFromLive = if (live && index in 0 until timeline.windowCount) {
-            timeshiftMs(position, timeline.getWindow(index, window).defaultPositionMs)
-        } else 0L
+        val clock = remember(channel, remote) { LiveEdgeClock() }
+        val liveEnd = if (live && duration > 0 && index in 0 until timeline.windowCount) {
+            timeline.getWindow(index, window)
+            val origin = window.windowStartTimeMs.takeUnless { it == C.TIME_UNSET } ?: window.positionInFirstPeriodMs
+            clock.position(origin, window.defaultPositionMs, duration, SystemClock.elapsedRealtime())
+        } else duration
+        val delayFromLive = if (live) timeshiftMs(position, liveEnd) else 0L
+        val canAdvance = !live || delayFromLive > 0
         val playing = p.playWhenReady && p.playerError == null
         var fullscreen by rememberSaveable { mutableStateOf(false) }
         val expanded = fullscreen && video
@@ -248,7 +281,7 @@ class MainActivity : ComponentActivity() {
                     }
                     Surface(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp),
                         shape = MaterialTheme.shapes.extraLarge, color = Color.Black.copy(alpha = 0.75f)) {
-                        TransportControls(p, playing, seekable, Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(4.dp))
+                        TransportControls(p, playing, seekable, liveEnd, canAdvance, Modifier.widthIn(max = 360.dp).fillMaxWidth().padding(4.dp))
                     }
                 }
             }
@@ -257,13 +290,21 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize().systemBarsPadding(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                OnaHeader()
+                OnaHeader(onMore = { picker = true }) {
+                    if (castReady) AndroidView(factory = { ctx ->
+                        MediaRouteButton(ctx).also { CastButtonFactory.setUpMediaRouteButton(ctx, it) }
+                    }, modifier = Modifier.size(48.dp))
+                }
+                if (picker) ChannelPicker(pinned, onPin = { c ->
+                    pinned = if (c.id in pinned) pinned - c.id else pinned + c.id
+                    prefs.edit().putStringSet("home", pinned).apply()
+                }, onPlay = { picker = false; select(it) }, onDismiss = { picker = false })
                 if (active) {
-                    ChannelSwitcher(p.currentMediaItem?.mediaId, ::select)
+                    ChannelSwitcher((home + listOfNotNull(channel)).distinct(), channel?.id, ::select)
                 } else {
                     Spacer(Modifier.height(6.dp))
-                    Text("Tria un canal", style = MaterialTheme.typography.titleLarge)
-                    Channel.entries.forEach { channel -> ChannelPanel(channel) { select(channel) } }
+                    Text(if (home.isEmpty()) "Tria un directe a «Més canals»" else "Tria un canal", style = MaterialTheme.typography.titleLarge)
+                    home.forEach { entry -> ChannelPanel(entry) { select(entry) } }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (video) {
@@ -283,7 +324,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (active) {
-                    if (!video) ChannelPanel(Channel.RADIO)
+                    if (!video && channel != null) ChannelPanel(channel)
+                    if (remote) Text("Reproduint al dispositiu Cast", style = MaterialTheme.typography.labelLarge)
+                    programme?.let { Text("Ara en antena · " + it, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     val status = when {
                         p.playerError != null -> "Reproducció interrompuda"
                         !p.playWhenReady -> "En pausa"
@@ -304,16 +348,16 @@ class MainActivity : ComponentActivity() {
                                         else MaterialTheme.colorScheme.outline, CircleShape))
                                     Text(status, style = MaterialTheme.typography.labelLarge)
                                 }
-                                TextButton(enabled = live && p.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION),
+                                if (live && delayFromLive > 0 && seekable) TextButton(enabled = p.isCommandAvailable(Player.COMMAND_SEEK_TO_DEFAULT_POSITION),
                                     onClick = { p.seekToDefaultPosition() }) { Text("Tornar al directe") }
                             }
-                            TimelineControls(p, position, duration, seekable)
+                            TimelineControls(p, position, liveEnd, seekable && liveEnd > 0)
                             Spacer(Modifier.height(16.dp))
-                            TransportControls(p, playing, seekable, Modifier.fillMaxWidth())
+                            TransportControls(p, playing, seekable, liveEnd, canAdvance, Modifier.fillMaxWidth())
                             Spacer(Modifier.height(6.dp))
                         }
                     }
-                    if (p.currentMediaItem?.mediaId == Channel.RADIO.id) {
+                    if (channel?.video == false) {
                         val remaining = (p.sessionExtras.getLong(RadioTimer.DEADLINE) - SystemClock.elapsedRealtime()).coerceAtLeast(0)
                         TimerControl(p, remaining)
                     }

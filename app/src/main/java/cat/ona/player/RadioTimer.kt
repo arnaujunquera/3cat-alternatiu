@@ -14,7 +14,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
 @UnstableApi
-internal class RadioTimer(private val player: Player, private val appPackage: String) :
+internal class RadioTimer(private val appPackage: String) :
     MediaSession.Callback, Player.Listener {
     companion object {
         val durations = listOf(1, 5, 15, 30, 45, 60)
@@ -38,7 +38,7 @@ internal class RadioTimer(private val player: Player, private val appPackage: St
                                  customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
         if (customCommand != command) return super<MediaSession.Callback>.onCustomCommand(session, controller, customCommand, args)
         val minutes = args.getInt(MINUTES, -1)
-        if (minutes != 0 && (minutes !in durations || player.currentMediaItem?.mediaId != Channel.RADIO.id)) {
+        if (minutes != 0 && (minutes !in durations || Channel.fromId(session.player.currentMediaItem?.mediaId)?.video != false)) {
             return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
         }
         cancel()
@@ -49,7 +49,7 @@ internal class RadioTimer(private val player: Player, private val appPackage: St
             countdown = object : CountDownTimer(durationMs, 1000) {
                 override fun onTick(millisUntilFinished: Long) = Unit
                 override fun onFinish() {
-                    if (player.currentMediaItem?.mediaId == Channel.RADIO.id) player.pause()
+                    if (Channel.fromId(session.player.currentMediaItem?.mediaId)?.video == false) session.player.pause()
                     this@RadioTimer.cancel()
                 }
             }.start()
@@ -58,7 +58,7 @@ internal class RadioTimer(private val player: Player, private val appPackage: St
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        if (mediaItem?.mediaId != Channel.RADIO.id) cancel()
+        if (mediaItem != null && Channel.fromId(mediaItem.mediaId)?.video != false) cancel()
     }
 
     fun cancel() {

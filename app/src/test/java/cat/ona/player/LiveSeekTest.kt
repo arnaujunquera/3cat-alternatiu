@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LiveSeekTest {
+    @Test fun delayStaysStableAcrossSlidingSegmentsAndGrowsOnPause() {
+        val clock = LiveEdgeClock()
+        for (second in 0L..24L) {
+            val windowStart = (second / 6) * 6000L
+            val position = 100_000 + second * 1000 - windowStart
+            val live = clock.position(windowStart, 145_000, 180_000, second * 1000)
+            assertEquals(45_000L, timeshiftMs(position, live))
+        }
+        val pausedLive = clock.position(30_000, 145_000, 180_000, 30_000)
+        assertEquals(51_000L, timeshiftMs(124_000 - 30_000, pausedLive))
+    }
+
     @Test fun clampsAtStart() = assertEquals(0L, seekTarget(5000, -15000, 60000))
     @Test fun clampsAtEnd() = assertEquals(60000L, seekTarget(55000, 15000, 60000))
     @Test fun movesInsideWindow() = assertEquals(30000L, seekTarget(15000, 15000, 60000))

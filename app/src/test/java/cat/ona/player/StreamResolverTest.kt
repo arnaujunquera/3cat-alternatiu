@@ -13,6 +13,16 @@ class StreamResolverTest {
     private fun response(vararg sources: JSONObject) =
         JSONObject().put("media", JSONArray(sources.toList()))
 
+    @Test fun readsProgrammeWithEpisodeFallback() {
+        val now = JSONObject().put("programa", "Titó").put("titol", "Excursió")
+        val response = JSONObject().put("informacio", JSONObject().put("arafem", now))
+        assertEquals("Titó", StreamResolver.programme(response))
+        now.put("programa", JSONObject.NULL)
+        assertEquals("Excursió", StreamResolver.programme(response))
+        now.remove("titol")
+        assertEquals(null, StreamResolver.programme(response))
+    }
+
     @Test fun prefersRegionalTvRegardlessOfOrder() {
         val tv = response(source("TOTS"), source("ESPANYA"), source("CATALUNYA"))
         assertEquals("https://example.test/CATALUNYA.m3u8", StreamResolver.selectStream("CATALUNYA", tv))

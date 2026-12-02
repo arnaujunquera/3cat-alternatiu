@@ -5,7 +5,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-feature android:name="android.software.picture_in_picture" android:required="false"/>
     <application android:label="Ona" android:icon="@mipmap/ic_ona" android:roundIcon="@mipmap/ic_ona"
-        android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
+        android:theme="@style/Theme.AppCompat.NoActionBar" android:usesCleartextTraffic="false">
+        <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="androidx.media3.cast.DefaultCastOptionsProvider"/>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:supportsPictureInPicture="true" android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
