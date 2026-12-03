@@ -2,7 +2,7 @@
 
 Ona és una aplicació Android privada i no oficial per seguir els directes de televisió i ràdio de 3Cat. Requereix Android 8 o posterior.
 
-**[Descarrega Ona 0.5.0 per a Android](https://github.com/arnaujunquera/3cat-alternatiu/releases/download/v0.5.0/Ona.apk)** amb el compte que té accés al repositori. Obre l’APK al mòbil i, si Android ho demana, permet la instal·lació des de l’aplicació amb què l’has obert. Si ja tens la 0.4.0, tria **Actualitza**. Les versions antigues amb signatura de depuració requereixen desinstal·lar-les primer, cosa que esborra les dades locals.
+**[Descarrega Ona 0.6.0 per a Android](https://github.com/arnaujunquera/3cat-alternatiu/releases/download/v0.6.0/Ona.apk)** amb el compte que té accés al repositori. Obre l’APK al mòbil i, si Android ho demana, permet la instal·lació des de l’aplicació amb què l’has obert. Si ja tens la 0.4.0, tria **Actualitza**. Les versions antigues amb signatura de depuració requereixen desinstal·lar-les primer, cosa que esborra les dades locals.
 
 ## Escoltar i mirar
 
@@ -14,6 +14,16 @@ Ona és una aplicació Android privada i no oficial per seguir els directes de t
 - Per enviar un directe a un **Chromecast**, connecta el mòbil i el receptor a la mateixa xarxa i obre el selector Cast de la capçalera. En transferir una emissió s’obre el directe al receptor. En desconnectar, prem reproduir per continuar al mòbil. El receptor ha de poder accedir al directe des de la seva ubicació.
 
 Ona utilitza les fonts HLS HTTPS que publica 3Cat per a la zona de l’oient. La programació, els drets i la finestra de diferit depenen del canal. El catàleg de sèries i pòdcasts, la cerca, els favorits del catàleg, l’historial i el minireproductor entre pantalles queden per a més endavant.
+
+## Pausa i controls d’Android
+
+En pausar una emissió, Ona desa el canal i l’instant de la retransmissió al mòbil. Si Android tanca el procés, obre Ona i toca **Reprèn**. Si l’instant ha sortit de la finestra de diferit, la reproducció comença al directe. La sessió multimèdia publica una caràtula de ràdio o televisió i admet la represa des dels controls compatibles. La visibilitat de la fitxa i de Fluid Cloud depèn del sistema i del fabricant.
+
+## iPhone i iPad
+
+La versió nativa per a iOS 16 o posterior és a `ios/`. Inclou els nou canals, selecció de canals a l’inici, directe i diferit, temporitzador de ràdio, controls del sistema, vídeo en pantalla completa, imatge en imatge i AirPlay.
+
+En un Mac amb Xcode i XcodeGen, executa `cd ios && xcodegen generate && open Ona.xcodeproj`. Per instal·lar-la al teu iPhone, tria el teu equip a **Signing & Capabilities**, assigna un identificador disponible i executa l’esquema Ona al dispositiu. [Ona iOS a GitHub Actions](https://github.com/arnaujunquera/3cat-alternatiu/actions/workflows/ios.yml) genera una app per al simulador i comprova la compilació per a dispositiu sense signar.
 
 ## Compilació i proves
 

@@ -20,6 +20,11 @@ struct VideoSurface: UIViewControllerRepresentable {
     func updateUIViewController(_ view: AVPlayerViewController, context: Context) {}
 }
 
+struct AudioRoutePicker: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView { AVRoutePickerView() }
+    func updateUIView(_ uiView: AVRoutePickerView, context: Context) {}
+}
+
 struct Home: View {
     @ObservedObject var model: Playback
     @AppStorage("homeChannels") var home = "tv3,cr"
@@ -66,7 +71,7 @@ struct Home: View {
                         Button { model.select(c) } label: { Label(c.name, systemImage: c.video ? "tv" : "radio") }
                     }
                 }
-            }.navigationTitle("Ona").toolbar { Button("Més canals") { picker = true } }
+            }.navigationTitle("Ona").toolbar { Button("Més canals") { picker = true }; AudioRoutePicker().frame(width: 44, height: 44).accessibilityLabel("AirPlay") }
             .sheet(isPresented: $picker) {
                 NavigationStack {
                     List(Channel.all) { c in

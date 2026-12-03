@@ -13,6 +13,8 @@ final class Playback: ObservableObject {
     @Published var delay = 0.0
     @Published var window = 0.0
     @Published var sleepEnd: Date?
+    private var liveLatency: Double?
+    private var rateObservation: NSKeyValueObservation?
     private var request: Task<Void, Never>?
     private var guide: Task<Void, Never>?
     private var sleepTask: Task<Void, Never>?
@@ -21,6 +23,9 @@ final class Playback: ObservableObject {
 
     init() {
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.refresh() }
+        }
+        rateObservation = player.observe(\.rate, options: [.new]) { [weak self] _, _ in
             Task { @MainActor in self?.refresh() }
         }
         let remote = MPRemoteCommandCenter.shared()
@@ -61,6 +66,7 @@ final class Playback: ObservableObject {
                 let item = AVPlayerItem(url: broadcast.url)
                 channel = next
                 programme = broadcast.programme
+                liveLatency = nil
                 delay = 0
                 window = 0
                 let stamp = resume ? UserDefaults.standard.object(forKey: "pausedDate") as? Date : nil
@@ -70,6 +76,10 @@ final class Playback: ObservableObject {
                         guard let self, self.player.currentItem === observed else { return }
                         switch observed.status {
                         case .readyToPlay:
+                            if let range = observed.seekableTimeRanges.last?.timeRangeValue {
+                                let offset = range.end.seconds - observed.currentTime().seconds
+                                if offset.isFinite && offset >= 0 { self.liveLatency = offset }
+                            }
                             if let stamp, let now = observed.currentDate(), let range = observed.seekableTimeRanges.last?.timeRangeValue {
                                 let target = observed.currentTime().seconds + stamp.timeIntervalSince(now)
                                 if target >= range.start.seconds, target <= range.end.seconds {
@@ -114,15 +124,18 @@ final class Playback: ObservableObject {
 
     func seek(behind seconds: Double) {
         guard let range = player.currentItem?.seekableTimeRanges.last?.timeRangeValue else { return }
-        let target = range.end.seconds - min(max(0, seconds), range.duration.seconds)
+        let target = max(range.start.seconds, range.end.seconds - (liveLatency ?? 0) - max(0, seconds))
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
 
     private func refresh() {
         playing = player.rate != 0
         if let range = player.currentItem?.seekableTimeRanges.last?.timeRangeValue {
-            window = range.duration.seconds
-            delay = max(0, range.end.seconds - player.currentTime().seconds)
+            let offset = range.end.seconds - player.currentTime().seconds
+            guard offset.isFinite, range.duration.seconds.isFinite else { return }
+            if liveLatency == nil && playing { liveLatency = max(0, offset) }
+            window = max(0, range.duration.seconds - (liveLatency ?? 0))
+            delay = max(0, offset - (liveLatency ?? 0))
         }
     }
 
