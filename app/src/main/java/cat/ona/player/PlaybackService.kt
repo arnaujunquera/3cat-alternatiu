@@ -11,11 +11,14 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import kotlinx.coroutines.*
 
 @UnstableApi
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var session: MediaLibrarySession? = null
     private lateinit var local: ExoPlayer
     private var cast: CastPlayback? = null
     private lateinit var timer: RadioTimer
@@ -41,18 +44,20 @@ class PlaybackService : MediaSessionService() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         local = player
-        timer = RadioTimer(packageName)
+        timer = RadioTimer(this, scope)
+        player.addListener(PausedBroadcast(this))
         player.addListener(timer)
-        session = MediaSession.Builder(this, player).setSessionActivity(activity).setCallback(timer).build()
+        session = MediaLibrarySession.Builder(this, player, timer).setSessionActivity(activity).build()
         com.google.android.gms.cast.framework.CastContext.getSharedInstance(this, java.util.concurrent.ForkJoinPool.commonPool())
             .addOnSuccessListener { context ->
                 session?.let { cast = CastPlayback(context, it, local, timer) }
             }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onDestroy() {
+        scope.cancel()
         timer.cancel()
         session?.release()
         cast?.release()

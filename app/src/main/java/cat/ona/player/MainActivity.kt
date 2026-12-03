@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -144,7 +145,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-    private fun select(channel: Channel) {
+    private fun select(channel: Channel) = select(channel, false)
+    private fun select(channel: Channel, resume: Boolean) {
         val p = controller ?: return
         request?.cancel()
         error = null
@@ -152,9 +154,8 @@ class MainActivity : AppCompatActivity() {
         request = lifecycleScope.launch {
             try {
                 val broadcast = StreamResolver.resolve(channel)
-                val item = MediaItem.Builder().setMediaId(channel.id).setUri(broadcast.url)
-                    .setMimeType(MimeTypes.APPLICATION_M3U8)
-                    .setMediaMetadata(MediaMetadata.Builder().setTitle(channel.label).setSubtitle(broadcast.programme).build()).build()
+                if (!resume) PausedBroadcast(this@MainActivity).clear()
+                val item = channel.item(this@MainActivity, broadcast)
                 p.setMediaItem(item)
                 p.prepare()
                 p.play()
@@ -303,6 +304,9 @@ class MainActivity : AppCompatActivity() {
                 if (active) {
                     ChannelSwitcher((home + listOfNotNull(channel)).distinct(), channel?.id, ::select)
                 } else {
+                    PausedBroadcast(this@MainActivity).channel?.let { saved ->
+                        FilledTonalButton(onClick = { select(saved, true) }) { Text("Reprèn " + saved.label) }
+                    }
                     Spacer(Modifier.height(6.dp))
                     Text(if (home.isEmpty()) "Tria un directe a «Més canals»" else "Tria un canal", style = MaterialTheme.typography.titleLarge)
                     home.forEach { entry -> ChannelPanel(entry) { select(entry) } }

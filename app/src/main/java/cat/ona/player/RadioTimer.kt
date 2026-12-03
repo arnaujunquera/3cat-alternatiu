@@ -1,5 +1,10 @@
 package cat.ona.player
 
+import android.content.Context
+import androidx.media3.common.C
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import kotlinx.coroutines.*
+import com.google.common.util.concurrent.SettableFuture
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.os.SystemClock
@@ -14,8 +19,8 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
 @UnstableApi
-internal class RadioTimer(private val appPackage: String) :
-    MediaSession.Callback, Player.Listener {
+internal class RadioTimer(private val context: Context, private val scope: CoroutineScope) :
+    MediaLibrarySession.Callback, Player.Listener {
     companion object {
         val durations = listOf(1, 5, 15, 30, 45, 60)
         val command = SessionCommand("cat.ona.player.SLEEP_TIMER", Bundle.EMPTY)
@@ -26,9 +31,26 @@ internal class RadioTimer(private val appPackage: String) :
     private var countdown: CountDownTimer? = null
     private var owner: MediaSession? = null
 
+    override fun onPlaybackResumption(session: MediaSession, controller: MediaSession.ControllerInfo):
+        ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+        val job = scope.launch {
+            try {
+                val channel = requireNotNull(PausedBroadcast(context).channel)
+                val item = channel.item(context, StreamResolver.resolve(channel))
+                future.set(MediaSession.MediaItemsWithStartPosition(listOf(item), 0, C.TIME_UNSET))
+            } catch (e: Exception) { future.setException(e) }
+        }
+        job.invokeOnCompletion { if (!future.isDone) future.cancel(false) }
+        return future
+    }
+
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-        val result = super<MediaSession.Callback>.onConnect(session, controller)
-        if (controller.packageName != appPackage) return result
+        if (controller.packageName != context.packageName && !controller.isTrusted) {
+            return MediaSession.ConnectionResult.reject()
+        }
+        val result = super<MediaLibrarySession.Callback>.onConnect(session, controller)
+        if (controller.packageName != context.packageName) return result
         return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
             .setAvailableSessionCommands(result.availableSessionCommands.buildUpon().add(command).build())
             .build()
@@ -36,7 +58,7 @@ internal class RadioTimer(private val appPackage: String) :
 
     override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo,
                                  customCommand: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
-        if (customCommand != command) return super<MediaSession.Callback>.onCustomCommand(session, controller, customCommand, args)
+        if (customCommand != command) return super<MediaLibrarySession.Callback>.onCustomCommand(session, controller, customCommand, args)
         val minutes = args.getInt(MINUTES, -1)
         if (minutes != 0 && (minutes !in durations || Channel.fromId(session.player.currentMediaItem?.mediaId)?.video != false)) {
             return Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))

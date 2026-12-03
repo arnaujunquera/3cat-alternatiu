@@ -19,6 +19,9 @@ enum class Channel(val id: String, val label: String, val video: Boolean) {
     MUSICA("cm", "Catalunya Música", false),
     INFO_RADIO("ci", "Catalunya Informació", false);
 
+    val artworkResource: Int
+        get() = if (video) R.drawable.ic_media_television else R.drawable.ic_media_radio
+
     companion object {
         val defaults = setOf(TV3.id, RADIO.id)
         fun fromId(id: String?) = entries.firstOrNull { it.id == id }
