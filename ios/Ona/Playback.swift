@@ -1,0 +1,150 @@
+import AVFoundation
+import MediaPlayer
+import UIKit
+
+@MainActor
+final class Playback: ObservableObject {
+    let player = AVPlayer()
+    @Published var channel: Channel?
+    @Published var programme: String?
+    @Published var message: String?
+    @Published var loading = false
+    @Published var playing = false
+    @Published var delay = 0.0
+    @Published var window = 0.0
+    @Published var sleepEnd: Date?
+    private var request: Task<Void, Never>?
+    private var guide: Task<Void, Never>?
+    private var sleepTask: Task<Void, Never>?
+    private var observer: Any?
+    private var status: NSKeyValueObservation?
+
+    init() {
+        observer = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.refresh() }
+        }
+        let remote = MPRemoteCommandCenter.shared()
+        remote.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.play() }
+            return .success
+        }
+        remote.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.pause() }
+            return .success
+        }
+        for (command, seconds) in [(remote.skipBackwardCommand, -15.0), (remote.skipForwardCommand, 15.0)] {
+            command.preferredIntervals = [15]
+            command.addTarget { [weak self] _ in
+                Task { @MainActor in guard let self else { return }; self.seek(behind: self.delay - seconds) }
+                return .success
+            }
+        }
+    }
+
+    var savedChannel: Channel? { Channel.all.first { $0.id == UserDefaults.standard.string(forKey: "pausedChannel") } }
+
+    func select(_ next: Channel, resume: Bool = false) {
+        request?.cancel()
+        loading = true
+        message = nil
+        request = Task {
+            defer { if !Task.isCancelled { loading = false } }
+            do {
+                let broadcast = try await next.resolve()
+                try Task.checkCancellation()
+                let audio = AVAudioSession.sharedInstance()
+                try audio.setCategory(.playback, mode: .default)
+                try audio.setActive(true)
+                guide?.cancel()
+                if next.video { setTimer(nil) }
+                player.pause()
+                let item = AVPlayerItem(url: broadcast.url)
+                channel = next
+                programme = broadcast.programme
+                delay = 0
+                window = 0
+                let stamp = resume ? UserDefaults.standard.object(forKey: "pausedDate") as? Date : nil
+                player.replaceCurrentItem(with: item)
+                status = item.observe(\.status, options: [.initial, .new]) { [weak self] observed, _ in
+                    Task { @MainActor in
+                        guard let self, self.player.currentItem === observed else { return }
+                        switch observed.status {
+                        case .readyToPlay:
+                            if let stamp, let now = observed.currentDate(), let range = observed.seekableTimeRanges.last?.timeRangeValue {
+                                let target = observed.currentTime().seconds + stamp.timeIntervalSince(now)
+                                if target >= range.start.seconds, target <= range.end.seconds {
+                                    observed.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+                                }
+                            }
+                            self.play()
+                        case .failed: self.message = "No s’ha pogut reproduir el directe."
+                        default: break
+                        }
+                    }
+                }
+                updateMetadata()
+                guide = Task {
+                    while !Task.isCancelled {
+                        try? await Task.sleep(nanoseconds: 60_000_000_000)
+                        guard !Task.isCancelled else { return }
+                        if let current = try? await next.resolve(), !Task.isCancelled {
+                            programme = current.programme
+                            updateMetadata()
+                        }
+                    }
+                }
+            } catch {
+                if !Task.isCancelled { message = "El directe no està disponible en aquesta ubicació o connexió." }
+            }
+        }
+    }
+
+    func play() {
+        player.play()
+        UserDefaults.standard.removeObject(forKey: "pausedChannel")
+        refresh()
+    }
+
+    func pause() {
+        player.pause()
+        UserDefaults.standard.set(channel?.id, forKey: "pausedChannel")
+        UserDefaults.standard.set(player.currentItem?.currentDate(), forKey: "pausedDate")
+        refresh()
+    }
+
+    func seek(behind seconds: Double) {
+        guard let range = player.currentItem?.seekableTimeRanges.last?.timeRangeValue else { return }
+        let target = range.end.seconds - min(max(0, seconds), range.duration.seconds)
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+    }
+
+    private func refresh() {
+        playing = player.rate != 0
+        if let range = player.currentItem?.seekableTimeRanges.last?.timeRangeValue {
+            window = range.duration.seconds
+            delay = max(0, range.end.seconds - player.currentTime().seconds)
+        }
+    }
+
+    func setTimer(_ minutes: Int?) {
+        sleepTask?.cancel()
+        sleepEnd = minutes.map { Date().addingTimeInterval(Double($0 * 60)) }
+        guard let minutes else { return }
+        sleepTask = Task {
+            try? await Task.sleep(nanoseconds: UInt64(minutes) * 60_000_000_000)
+            guard !Task.isCancelled else { return }
+            pause()
+            sleepEnd = nil
+        }
+    }
+
+    private func updateMetadata() {
+        guard let channel else { return }
+        var info: [String: Any] = [MPMediaItemPropertyTitle: channel.name, MPNowPlayingInfoPropertyIsLiveStream: true]
+        info[MPMediaItemPropertyArtist] = programme
+        if let image = UIImage(systemName: channel.video ? "tv" : "radio") {
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+}

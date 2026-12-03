@@ -1,0 +1,30 @@
+name: Ona
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Ona:
+    type: application
+    platform: iOS
+    sources: [Ona]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cat.ona.player
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: 0.6.0
+        CURRENT_PROJECT_VERSION: 6
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Ona
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UIBackgroundModes: [audio]
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+schemes:
+  Ona:
+    build:
+      targets:
+        Ona: all
