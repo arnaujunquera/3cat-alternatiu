@@ -28,12 +28,18 @@ struct AudioRoutePicker: UIViewRepresentable {
 struct Home: View {
     @ObservedObject var model: Playback
     @AppStorage("homeChannels") var home = "tv3,cr"
+    @State private var catalogue = false
+    @Environment(\.scenePhase) var phase
     @State private var picker = false
     @State private var drag: Double?
     var pins: [String] { home.components(separatedBy: ",") }
     var body: some View {
         NavigationStack {
             List {
+                Button { catalogue = true } label: { Label("Cerca al catàleg", systemImage: "magnifyingglass") }
+                if model.channel == nil, let saved = model.history.first {
+                    Button("Continua · " + saved.episode.name) { model.select(saved.episode) }
+                }
                 if let channel = model.channel {
                     Section {
                         if channel.video { VideoSurface(player: model.player).aspectRatio(16/9, contentMode: .fit) }
@@ -45,16 +51,16 @@ struct Home: View {
                                 if !editing, let drag { model.seek(behind: model.window - drag); self.drag = nil }
                             }).accessibilityLabel("Posició de reproducció")
                         }
-                        HStack {
+                        if !channel.onDemand { HStack {
                             Text(model.delay > 12 ? String(format: "En diferit · −%d:%02d", Int(model.delay)/60, Int(model.delay)%60) : "En directe")
                             Spacer()
                             Button("Tornar al directe") { model.seek(behind: 0) }.opacity(model.delay > 12 ? 1 : 0)
                                 .disabled(model.delay <= 12).accessibilityHidden(model.delay <= 12)
-                        }.font(.caption)
+                        }.font(.caption) }
                         HStack(spacing: 36) {
                             Button { model.seek(behind: model.delay+15) } label: { Image(systemName: "gobackward.15") }.disabled(model.window == 0).accessibilityLabel("Retrocedeix 15 segons")
                             Button { model.playing ? model.pause() : model.play() } label: { Image(systemName: model.playing ? "pause.fill" : "play.fill") }.accessibilityLabel(model.playing ? "Pausa" : "Reprodueix")
-                            Button { model.seek(behind: model.delay-15) } label: { Image(systemName: "goforward.15") }.disabled(model.delay <= 12).accessibilityLabel("Avança 15 segons")
+                            Button { model.seek(behind: model.delay-15) } label: { Image(systemName: "goforward.15") }.disabled(model.delay <= (channel.onDemand ? 1 : 12)).accessibilityLabel("Avança 15 segons")
                         }.font(.title).frame(maxWidth: .infinity).buttonStyle(.borderless)
                         if !channel.video {
                             Menu {
@@ -72,6 +78,8 @@ struct Home: View {
                     }
                 }
             }.navigationTitle("Ona").toolbar { Button("Més canals") { picker = true }; AudioRoutePicker().frame(width: 44, height: 44).accessibilityLabel("AirPlay") }
+            .onChange(of: phase) { if $0 != .active { model.checkpoint(force: true) } }
+            .sheet(isPresented: $catalogue) { Catalogue(model: model) }
             .sheet(isPresented: $picker) {
                 NavigationStack {
                     List(Channel.all) { c in

@@ -5,6 +5,28 @@ import UIKit
 @MainActor
 final class Playback: ObservableObject {
     let player = AVPlayer()
+    @Published var history = (UserDefaults.standard.data(forKey: "continueWatching").flatMap {
+        try? JSONDecoder().decode([SavedEpisode].self, from: $0)
+    }) ?? []
+    private var restoringEpisode = false
+
+    func checkpoint(force: Bool = false) {
+        guard !restoringEpisode, let channel, channel.onDemand, let item = player.currentItem else { return }
+        let pos = item.currentTime().seconds
+        let length = item.duration.seconds
+        guard pos.isFinite, length.isFinite, length > 0, pos >= 1 else { return }
+        let previous = history.first { $0.id == channel.id }
+        if length - pos < 1.5 {
+            guard previous != nil else { return }
+            history.removeAll { $0.id == channel.id }
+        } else {
+            guard abs(pos - (previous?.seconds ?? 0)) > (force ? 0.1 : 3) else { return }
+            history.removeAll { $0.id == channel.id }
+            history.insert(SavedEpisode(episode: channel, seconds: pos), at: 0)
+        }
+        UserDefaults.standard.set(try? JSONEncoder().encode(history), forKey: "continueWatching")
+    }
+
     @Published var channel: Channel?
     @Published var programme: String?
     @Published var message: String?
@@ -60,10 +82,12 @@ final class Playback: ObservableObject {
                 let audio = AVAudioSession.sharedInstance()
                 try audio.setCategory(.playback, mode: .default)
                 try audio.setActive(true)
+                checkpoint(force: true)
                 guide?.cancel()
                 if next.video { setTimer(nil) }
                 player.pause()
                 let item = AVPlayerItem(url: broadcast.url)
+                restoringEpisode = next.onDemand
                 channel = next
                 programme = broadcast.programme
                 liveLatency = nil
@@ -76,6 +100,15 @@ final class Playback: ObservableObject {
                         guard let self, self.player.currentItem === observed else { return }
                         switch observed.status {
                         case .readyToPlay:
+                            if next.onDemand {
+                                if let saved = self.history.first(where: { $0.id == next.id }) {
+                                    await observed.seek(to: CMTime(seconds: saved.seconds, preferredTimescale: 600))
+                                }
+                                guard self.player.currentItem === observed else { return }
+                                self.restoringEpisode = false
+                                self.play()
+                                return
+                            }
                             if let range = observed.seekableTimeRanges.last?.timeRangeValue {
                                 let offset = range.end.seconds - observed.currentTime().seconds
                                 if offset.isFinite && offset >= 0 { self.liveLatency = offset }
@@ -93,6 +126,7 @@ final class Playback: ObservableObject {
                     }
                 }
                 updateMetadata()
+                if next.onDemand { return }
                 guide = Task {
                     while !Task.isCancelled {
                         try? await Task.sleep(nanoseconds: 60_000_000_000)
@@ -117,6 +151,8 @@ final class Playback: ObservableObject {
 
     func pause() {
         player.pause()
+        checkpoint(force: true)
+        if channel?.onDemand == true { refresh(); return }
         UserDefaults.standard.set(channel?.id, forKey: "pausedChannel")
         UserDefaults.standard.set(player.currentItem?.currentDate(), forKey: "pausedDate")
         refresh()
@@ -130,7 +166,11 @@ final class Playback: ObservableObject {
 
     private func refresh() {
         playing = player.rate != 0
-        if let range = player.currentItem?.seekableTimeRanges.last?.timeRangeValue {
+        if channel?.onDemand == true, let item = player.currentItem {
+            window = item.duration.seconds.isFinite ? item.duration.seconds : 0
+            delay = max(0, window - item.currentTime().seconds)
+            checkpoint()
+        } else if let range = player.currentItem?.seekableTimeRanges.last?.timeRangeValue {
             let offset = range.end.seconds - player.currentTime().seconds
             guard offset.isFinite, range.duration.seconds.isFinite else { return }
             if liveLatency == nil && playing { liveLatency = max(0, offset) }
@@ -153,8 +193,8 @@ final class Playback: ObservableObject {
 
     private func updateMetadata() {
         guard let channel else { return }
-        var info: [String: Any] = [MPMediaItemPropertyTitle: channel.name, MPNowPlayingInfoPropertyIsLiveStream: true]
-        info[MPMediaItemPropertyArtist] = programme
+        var info: [String: Any] = [MPMediaItemPropertyTitle: channel.name, MPNowPlayingInfoPropertyIsLiveStream: !channel.onDemand]
+        info[MPMediaItemPropertyArtist] = channel.onDemand ? channel.show : programme
         if let image = UIImage(systemName: channel.video ? "tv" : "radio") {
             info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
         }
