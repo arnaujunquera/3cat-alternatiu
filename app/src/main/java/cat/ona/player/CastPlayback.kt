@@ -14,7 +14,7 @@ import com.google.android.gms.cast.framework.CastContext
 
 @UnstableApi
 internal class CastPlayback(private val context: CastContext, private val session: MediaSession,
-                            private val local: Player, private val timer: RadioTimer) : SessionAvailabilityListener {
+                            private val local: Player, private val timer: RadioTimer, private val bookmarks: ContinueWatching) : SessionAvailabilityListener {
     private val converter = LiveItemConverter()
     private val remote = CastPlayer(context, converter)
     private var lastItem: MediaItem? = null
@@ -42,7 +42,7 @@ internal class CastPlayback(private val context: CastContext, private val sessio
             lastItem = item
             converter.autoplay = resume
             try {
-                remote.setMediaItem(item)
+                if (item.mediaId.contains(':')) remote.setMediaItem(item, local.currentPosition) else remote.setMediaItem(item)
                 if (resume) remote.play() else remote.pause()
             } finally { converter.autoplay = true }
         }
@@ -55,7 +55,7 @@ internal class CastPlayback(private val context: CastContext, private val sessio
         // before opening audio on the phone.
         local.pause()
         lastItem?.let {
-            local.setMediaItem(it)
+            if (it.mediaId.contains(':')) local.setMediaItem(it, bookmarks.position(it.mediaId)) else local.setMediaItem(it)
             local.prepare()
         }
         local.addListener(timer)
@@ -80,7 +80,7 @@ private class LiveItemConverter : MediaItemConverter {
         val info = MediaInfo.Builder(original.contentId)
             .setContentUrl(requireNotNull(mediaItem.localConfiguration).uri.toString()).setContentType(original.contentType)
             .setMetadata(original.metadata).setCustomData(original.customData)
-            .setStreamType(MediaInfo.STREAM_TYPE_LIVE).build()
+            .setStreamType(if (mediaItem.mediaId.contains(':')) MediaInfo.STREAM_TYPE_BUFFERED else MediaInfo.STREAM_TYPE_LIVE).build()
         return MediaQueueItem.Builder(info).setAutoplay(autoplay).build()
     }
 

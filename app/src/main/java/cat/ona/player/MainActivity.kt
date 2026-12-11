@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
     private fun canPip(): Boolean {
         val p = controller ?: return false
         return packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
-            Channel.fromId(p.currentMediaItem?.mediaId)?.video == true &&
+            (Channel.fromId(p.currentMediaItem?.mediaId)?.video == true || p.currentMediaItem?.mediaId?.startsWith("video:") == true) &&
             p.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_LOCAL && p.playWhenReady &&
             (p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING)
     }
@@ -156,6 +156,7 @@ class MainActivity : AppCompatActivity() {
                 val broadcast = StreamResolver.resolve(channel)
                 if (!resume) PausedBroadcast(this@MainActivity).clear()
                 val item = channel.item(this@MainActivity, broadcast)
+                ContinueWatching(this@MainActivity).save(p)
                 p.setMediaItem(item)
                 p.prepare()
                 p.play()
@@ -164,6 +165,25 @@ class MainActivity : AppCompatActivity() {
             finally { if (kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]?.isActive == true) loading = false }
         }
     }
+    private fun selectEpisode(ep: Episode) {
+        val p = controller ?: return
+        request?.cancel()
+        loading = true
+        error = null
+        request = lifecycleScope.launch {
+            try {
+                val item = ep.resolve()
+                val saved = ContinueWatching(this@MainActivity)
+                saved.save(p)
+                p.setMediaItem(item, saved.position(ep.key))
+                p.prepare()
+                p.play()
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { error = e.localizedMessage ?: "No s’ha pogut obrir el contingut." }
+            finally { if (kotlin.coroutines.coroutineContext[Job]?.isActive == true) loading = false }
+        }
+    }
+
     override fun onDestroy() {
         request?.cancel()
         controller?.removeListener(listener)
@@ -191,7 +211,11 @@ class MainActivity : AppCompatActivity() {
         @Suppress("UNUSED_VARIABLE") val refresh = tick + revision
         val channel = Channel.fromId(p.currentMediaItem?.mediaId)
         val remote = p.deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
-        val video = channel?.video == true && !remote
+        val episode = p.currentMediaItem?.mediaId?.contains(':') == true
+        val video = (channel?.video == true || p.currentMediaItem?.mediaId?.startsWith("video:") == true) && !remote
+        var catalogue by rememberSaveable { mutableStateOf(false) }
+        val library = remember { ContinueWatching(this@MainActivity) }
+        val saved = remember(catalogue, p.currentMediaItem?.mediaId, p.playbackState) { library.list() }
         val prefs = remember { getSharedPreferences("channels", MODE_PRIVATE) }
         var pinned by remember { mutableStateOf(prefs.getStringSet("home", Channel.defaults)?.toSet() ?: Channel.defaults) }
         var picker by rememberSaveable { mutableStateOf(false) }
@@ -297,6 +321,13 @@ class MainActivity : AppCompatActivity() {
                         MediaRouteButton(ctx).also { CastButtonFactory.setUpMediaRouteButton(ctx, it) }
                     }, modifier = Modifier.size(48.dp))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { catalogue = true }) { Text("Cerca al catàleg") }
+                }
+                if (!active) saved.firstOrNull()?.let { b ->
+                    TextButton(onClick = { selectEpisode(b.episode) }) { Text("Continua · " + b.episode.title) }
+                }
+                if (catalogue) CatalogueSheet(saved, { catalogue = false; selectEpisode(it) }, { catalogue = false })
                 if (picker) ChannelPicker(pinned, onPin = { c ->
                     pinned = if (c.id in pinned) pinned - c.id else pinned + c.id
                     prefs.edit().putStringSet("home", pinned).apply()
@@ -331,7 +362,8 @@ class MainActivity : AppCompatActivity() {
                 if (active) {
                     if (!video && channel != null) ChannelPanel(channel)
                     if (remote) Text("Reproduint al dispositiu Cast", style = MaterialTheme.typography.labelLarge)
-                    programme?.let { Text("Ara en antena · " + it, style = MaterialTheme.typography.bodyMedium,
+                    if (episode) Text(p.mediaMetadata.title?.toString().orEmpty(), style = MaterialTheme.typography.titleMedium)
+                    if (!episode) programme?.let { Text("Ara en antena · " + it, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     val status = when {
                         p.playerError != null -> "Reproducció interrompuda"

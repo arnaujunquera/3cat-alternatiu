@@ -44,19 +44,32 @@ class PlaybackService : MediaLibraryService() {
             Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         local = player
+        val bookmarks = ContinueWatching(this)
+        player.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onEvents(player: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) {
+                if (session?.player === player) bookmarks.save(player)
+            }
+        })
+        scope.launch {
+            while (isActive) {
+                delay(3000)
+                session?.player?.let(bookmarks::save)
+            }
+        }
         timer = RadioTimer(this, scope)
         player.addListener(PausedBroadcast(this))
         player.addListener(timer)
         session = MediaLibrarySession.Builder(this, player, timer).setSessionActivity(activity).build()
         com.google.android.gms.cast.framework.CastContext.getSharedInstance(this, java.util.concurrent.ForkJoinPool.commonPool())
             .addOnSuccessListener { context ->
-                session?.let { cast = CastPlayback(context, it, local, timer) }
+                session?.let { cast = CastPlayback(context, it, local, timer, bookmarks) }
             }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onDestroy() {
+        session?.player?.let { ContinueWatching(this).save(it) }
         scope.cancel()
         timer.cancel()
         session?.release()

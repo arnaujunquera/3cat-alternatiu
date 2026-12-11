@@ -74,7 +74,7 @@ object StreamResolver {
         return stream
     }
 
-    private fun read(url: String): String {
+    internal fun read(url: String): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 10_000
         conn.readTimeout = 10_000
