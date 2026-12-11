@@ -17,18 +17,28 @@ import kotlinx.coroutines.delay
 internal fun CatalogueSheet(saved: List<Bookmark>, play: (Episode) -> Unit, close: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var video by rememberSaveable { mutableStateOf(true) }
-    var page by remember(query, video) { mutableIntStateOf(1) }
+    var show by remember(query, video) { mutableStateOf<CatalogueShow?>(null) }
+    var shows by remember(query, video) { mutableStateOf(emptyList<CatalogueShow>()) }
+    LaunchedEffect(query, video) {
+        if (query.isNotBlank()) {
+            delay(300)
+            try { shows = searchShows(video, query) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { shows = emptyList() }
+        }
+    }
+    var page by remember(query, video, show) { mutableIntStateOf(1) }
     var retry by remember { mutableIntStateOf(0) }
-    var rows by remember(query, video) { mutableStateOf(emptyList<Episode>()) }
+    var rows by remember(query, video, show) { mutableStateOf(emptyList<Episode>()) }
     var more by remember(query, video) { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(query, video, page, retry) {
+    LaunchedEffect(query, video, page, retry, show) {
         loading = true
         failed = false
         try {
             delay(300)
-            val (items, next) = searchEpisodes(video, query, page)
+            val (items, next) = searchEpisodes(video, query, page, show)
             rows = ((if (page == 1) emptyList() else rows) + items).distinctBy { it.key }
             more = next
         } catch (e: CancellationException) { throw e }
@@ -51,7 +61,12 @@ internal fun CatalogueSheet(saved: List<Bookmark>, play: (Episode) -> Unit, clos
                         supportingContent = { Text("Reprèn a " + playbackTime(b.position)) },
                         modifier = Modifier.clickable { play(b.episode) }) }
                 }
-                item { Text(if (query.isBlank()) "Últims episodis" else "Resultats", style = MaterialTheme.typography.titleMedium) }
+                if (show == null && shows.isNotEmpty()) {
+                    item { Text("Programes", style = MaterialTheme.typography.titleMedium) }
+                    items(shows) { s -> TextButton({ show = s }) { Text(s.name) } }
+                }
+                if (show != null) item { TextButton({ show = null }) { Text("‹ Resultats de la cerca") } }
+                item { Text(if (show != null) show!!.name else if (query.isBlank()) "Últims episodis" else "Resultats", style = MaterialTheme.typography.titleMedium) }
                 items(rows, key = { it.key }) { ep ->
                     ListItem(headlineContent = { Text(ep.title) }, supportingContent = { Text(ep.show) },
                         modifier = Modifier.clickable { play(ep) })

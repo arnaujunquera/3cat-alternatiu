@@ -18,10 +18,25 @@ internal data class Episode(val key: String, val title: String, val show: String
 private fun folded(value: String) = Normalizer.normalize(value.lowercase(), Normalizer.Form.NFD)
     .replace(Regex("\\p{M}+"), "")
 
-internal suspend fun searchEpisodes(video: Boolean, query: String, page: Int) = withContext(Dispatchers.IO) {
+internal data class CatalogueShow(val id: Long, val name: String)
+
+internal suspend fun searchShows(video: Boolean, query: String) = withContext(Dispatchers.IO) {
+    val type = if (video) "programestv" else "programesradio"
+    val q = URLEncoder.encode(query.trim(), "UTF-8")
+    val items = JSONObject(StreamResolver.read("https://api.3cat.cat/cercador/$type?_format=json&items_pagina=60&text=$q"))
+        .getJSONObject("resposta").getJSONObject("items").getJSONArray("item")
+    val term = folded(query.trim())
+    (0 until items.length()).map { items.getJSONObject(it) }
+        .map { CatalogueShow(it.getLong("id"), it.getString("titol")) }
+        .filter { folded(it.name).contains(term) }
+        .sortedBy { folded(it.name) != term }
+}
+
+internal suspend fun searchEpisodes(video: Boolean, query: String, page: Int, show: CatalogueShow?) = withContext(Dispatchers.IO) {
     val kind = if (video) "video" else "audio"
     val q = URLEncoder.encode(query.trim(), "UTF-8")
-    val response = JSONObject(StreamResolver.read("https://api.3cat.cat/cercador/${kind}s?_format=json&items_pagina=40&pagina=$page&text=$q")).getJSONObject("resposta")
+    val filter = if (show == null) "text=$q" else (if (video) "programatv_id=" else "programaradio_id=") + show.id
+    val response = JSONObject(StreamResolver.read("https://api.3cat.cat/cercador/${kind}s?_format=json&items_pagina=40&pagina=$page&$filter")).getJSONObject("resposta")
     val items = response.getJSONObject("items").getJSONArray("item")
     val results = (0 until items.length()).mapNotNull { i ->
         val row = items.getJSONObject(i)

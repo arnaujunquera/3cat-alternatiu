@@ -1,8 +1,8 @@
 # Ona
 
-Ona és una aplicació Android privada i no oficial per seguir els directes de televisió i ràdio de 3Cat. Requereix Android 8 o posterior.
+Ona és una aplicació privada i no oficial per seguir els directes i els continguts a la carta de 3Cat a Android 8 o posterior i a iOS 16 o posterior.
 
-**[Descarrega Ona 0.6.0 per a Android](https://github.com/arnaujunquera/3cat-alternatiu/releases/download/v0.6.0/Ona.apk)** amb el compte que té accés al repositori. Obre l’APK al mòbil i, si Android ho demana, permet la instal·lació des de l’aplicació amb què l’has obert. Si ja tens la 0.4.0, tria **Actualitza**. Les versions antigues amb signatura de depuració requereixen desinstal·lar-les primer, cosa que esborra les dades locals.
+**[Descarrega Ona 0.7.0 per a Android](https://github.com/arnaujunquera/3cat-alternatiu/releases/download/v0.7.0/Ona.apk)** amb el compte que té accés al repositori. Obre l’APK al mòbil i, si Android ho demana, permet la instal·lació des de l’aplicació amb què l’has obert. Si ja tens la 0.4.0, tria **Actualitza**. Les versions antigues amb signatura de depuració requereixen desinstal·lar-les primer, cosa que esborra les dades locals.
 
 ## Escoltar i mirar
 
@@ -13,7 +13,13 @@ Ona és una aplicació Android privada i no oficial per seguir els directes de t
 - Durant el vídeo al mòbil, toca la icona de pantalla completa o prem Inici per obrir la finestra flotant. Android ha de permetre la imatge en imatge per a Ona.
 - Per enviar un directe a un **Chromecast**, connecta el mòbil i el receptor a la mateixa xarxa i obre el selector Cast de la capçalera. En transferir una emissió s’obre el directe al receptor. En desconnectar, prem reproduir per continuar al mòbil. El receptor ha de poder accedir al directe des de la seva ubicació.
 
-Ona utilitza les fonts HLS HTTPS que publica 3Cat per a la zona de l’oient. La programació, els drets i la finestra de diferit depenen del canal. El catàleg de sèries i pòdcasts, la cerca, els favorits del catàleg, l’historial i el minireproductor entre pantalles queden per a més endavant.
+## Catàleg i represa
+
+A **Cerca al catàleg**, tria televisió o ràdio i pòdcasts. Hi trobaràs els últims episodis i podràs cercar per títol o per programa. Toca un programa per veure’n els episodis i **Més resultats** per continuar explorant.
+
+**Continua** mostra primer el contingut més recent que has deixat a mitges. Toca’l per reprendre’l. El progrés es desa en aquest dispositiu i els episodis acabats desapareixen de la llista.
+
+Ona utilitza les fonts HTTPS que publica 3Cat per a la zona de l’oient. La programació, els drets i la finestra de diferit depenen del canal. Els favorits del catàleg, l’historial complet i el minireproductor entre pantalles queden per a més endavant.
 
 ## Pausa i controls d’Android
 

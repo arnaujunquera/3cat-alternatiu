@@ -11,6 +11,12 @@ struct Catalogue: View {
     @Environment(\.dismiss) var dismiss
     @State private var query = ""
     @State private var video = true
+    struct Show: Identifiable {
+        let id: Int
+        let name: String
+    }
+    @State private var shows: [Show] = []
+    @State private var show: Show?
     @State private var page = 1
     @State private var retry = 0
     @State private var results: [Channel] = []
@@ -31,7 +37,11 @@ struct Catalogue: View {
                         } }
                     }
                 }
-                Section(query.isEmpty ? "Últims episodis" : "Resultats") {
+                if show == nil && !shows.isEmpty {
+                    Section("Programes") { ForEach(shows) { s in Button(s.name) { page = 1; results = []; show = s } } }
+                }
+                if show != nil { Button("‹ Resultats de la cerca") { page = 1; results = []; show = nil } }
+                Section(show?.name ?? (query.isEmpty ? "Últims episodis" : "Resultats")) {
                     ForEach(results) { ep in Button { select(ep) } label: {
                         VStack(alignment: .leading) { Text(ep.name); Text(ep.show).font(.caption).foregroundStyle(.secondary) }
                     } }
@@ -42,15 +52,37 @@ struct Catalogue: View {
                 }
             }.navigationTitle("Catàleg").toolbar { Button("Tanca") { dismiss() } }
             .searchable(text: $query, prompt: "Programa o episodi")
-            .onChange(of: query) { _ in page = 1; results = [] }
-            .onChange(of: video) { _ in page = 1; results = [] }
-            .task(id: "\(video):\(page):\(retry):\(query)") {
+            .onChange(of: query) { _ in page = 1; results = []; show = nil; shows = [] }
+            .onChange(of: video) { _ in page = 1; results = []; show = nil; shows = [] }
+            .task(id: "\(video):\(query)") {
+                guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+                do {
+                    try await Task.sleep(nanoseconds: 300_000_000)
+                    let type = video ? "programestv" : "programesradio"
+                    var url = URLComponents(string: "https://api.3cat.cat/cercador/\(type)")!
+                    url.queryItems = ["_format":"json","items_pagina":"60","text":query].map { URLQueryItem(name:$0.key,value:$0.value) }
+                    let data = try await Channel.json(url.url!)
+                    let body = data["resposta"] as? [String:Any]
+                    let rows = (body?["items"] as? [String:Any])?["item"] as? [[String:Any]] ?? []
+                    let matches = rows.compactMap { row -> Show? in
+                        guard let id = row["id"] as? Int, let name = row["titol"] as? String,
+                              name.localizedStandardContains(query) else { return nil }
+                        return Show(id: id, name: name)
+                    }
+                    try Task.checkCancellation()
+                    shows = matches.sorted { a,b in a.name.localizedCaseInsensitiveCompare(query) == .orderedSame && b.name.localizedCaseInsensitiveCompare(query) != .orderedSame }
+                } catch { if !Task.isCancelled { shows = [] } }
+            }
+            .task(id: "\(show?.id ?? 0):\(video):\(page):\(retry):\(query)") {
                 loading = true; failed = false
                 do {
                     try await Task.sleep(nanoseconds: 300_000_000)
                     let kind = video ? "video" : "audio"
                     var url = URLComponents(string: "https://api.3cat.cat/cercador/\(kind)s")!
-                    url.queryItems = ["_format":"json","items_pagina":"40","pagina":String(page),"text":query].map { URLQueryItem(name:$0.key,value:$0.value) }
+                    var params = ["_format":"json","items_pagina":"40","pagina":String(page)]
+                    if let show { params[video ? "programatv_id" : "programaradio_id"] = String(show.id) }
+                    else { params["text"] = query }
+                    url.queryItems = params.map { URLQueryItem(name:$0.key,value:$0.value) }
                     let data = try await Channel.json(url.url!)
                     guard let body = data["resposta"] as? [String:Any],
                           let items = (body["items"] as? [String:Any])?["item"] as? [[String:Any]] else { throw URLError(.cannotParseResponse) }
