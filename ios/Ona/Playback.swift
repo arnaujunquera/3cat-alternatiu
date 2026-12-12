@@ -116,11 +116,12 @@ final class Playback: ObservableObject {
                             if let stamp, let now = observed.currentDate(), let range = observed.seekableTimeRanges.last?.timeRangeValue {
                                 let target = observed.currentTime().seconds + stamp.timeIntervalSince(now)
                                 if target >= range.start.seconds, target <= range.end.seconds {
-                                    observed.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+                                    await observed.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+                                    guard self.player.currentItem === observed else { return }
                                 }
                             }
                             self.play()
-                        case .failed: self.message = "No s’ha pogut reproduir el directe."
+                        case .failed: self.message = next.onDemand ? "No s’ha pogut reproduir l’episodi." : "No s’ha pogut reproduir el directe."
                         default: break
                         }
                     }
@@ -138,7 +139,7 @@ final class Playback: ObservableObject {
                     }
                 }
             } catch {
-                if !Task.isCancelled { message = "El directe no està disponible en aquesta ubicació o connexió." }
+                if !Task.isCancelled { message = next.onDemand ? "L’episodi no està disponible en aquesta ubicació o connexió." : "El directe no està disponible en aquesta ubicació o connexió." }
             }
         }
     }
