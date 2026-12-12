@@ -6,6 +6,7 @@ struct Channel: Identifiable, Hashable, Codable {
     let video: Bool
 
     var show: String = ""
+    var image: URL?
     var onDemand: Bool { id.contains(":") }
 
     static let all = [

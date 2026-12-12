@@ -14,6 +14,8 @@ struct Catalogue: View {
     struct Show: Identifiable {
         let id: Int
         let name: String
+        let summary: String
+        let image: URL?
     }
     @State private var shows: [Show] = []
     @State private var show: Show?
@@ -33,17 +35,23 @@ struct Catalogue: View {
                 if query.isEmpty && !model.history.isEmpty {
                     Section("Continua") {
                         ForEach(model.history) { b in Button { select(b.episode) } label: {
-                            VStack(alignment: .leading) { Text(b.episode.name); Text(String(format: "Reprèn a %d:%02d", Int(b.seconds)/60, Int(b.seconds)%60)).font(.caption) }
+                            CatalogueRow(title: b.episode.name, source: b.episode.show, image: b.episode.image,
+                                         video: b.episode.video, progress: String(format: "Reprèn a %d:%02d", Int(b.seconds)/60, Int(b.seconds)%60))
                         } }
                     }
                 }
                 if show == nil && !shows.isEmpty {
-                    Section("Programes") { ForEach(shows) { s in Button(s.name) { page = 1; results = []; show = s } } }
+                    Section("Programes") { ForEach(shows) { s in
+                        Button { page = 1; results = []; show = s } label: {
+                            CatalogueRow(title: s.name, image: s.image, video: video)
+                        }
+                    } }
                 }
                 if show != nil { Button("‹ Resultats de la cerca") { page = 1; results = []; show = nil } }
                 Section(show?.name ?? (query.isEmpty ? "Últims episodis" : "Resultats")) {
+                    if let show, !show.summary.isEmpty { Text(show.summary).font(.subheadline) }
                     ForEach(results) { ep in Button { select(ep) } label: {
-                        VStack(alignment: .leading) { Text(ep.name); Text(ep.show).font(.caption).foregroundStyle(.secondary) }
+                        CatalogueRow(title: ep.name, source: ep.show, image: ep.image, video: ep.video)
                     } }
                     if loading { ProgressView() }
                     else if failed { Button("No s’ha pogut carregar. Torna-ho a provar") { retry += 1 } }
@@ -67,7 +75,9 @@ struct Catalogue: View {
                     let matches = rows.compactMap { row -> Show? in
                         guard let id = row["id"] as? Int, let name = row["titol"] as? String,
                               name.localizedStandardContains(query) else { return nil }
-                        return Show(id: id, name: name)
+                        let summary = (row["entradeta"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        return Show(id: id, name: name, summary: summary.isEmpty ? row["entradeta_promo"] as? String ?? "" : summary,
+                                    image: row.catalogueImage)
                     }
                     try Task.checkCancellation()
                     shows = matches.sorted { a,b in a.name.localizedCaseInsensitiveCompare(query) == .orderedSame && b.name.localizedCaseInsensitiveCompare(query) != .orderedSame }
@@ -88,8 +98,8 @@ struct Catalogue: View {
                           let items = (body["items"] as? [String:Any])?["item"] as? [[String:Any]] else { throw URLError(.cannotParseResponse) }
                     let batch = items.compactMap { row -> Channel? in
                         guard let id = row["id"] as? Int, let title = row["titol"] as? String else { return nil }
-                        let shows = (row["programes"] as? [String:Any])?["programa"] as? [[String:Any]]
-                        return Channel(id:"\(kind):\(id)", name:title, video:video, show:shows?.first?["titol"] as? String ?? "")
+                        return Channel(id:"\(kind):\(id)", name:title, video:video, show:row.episodeSource(selectedShow: show?.name),
+                                       image: row.catalogueImage ?? show?.image)
                     }
                     try Task.checkCancellation()
                     func matches(_ ep: Channel) -> Bool { [ep.name,ep.show].contains { $0.localizedStandardContains(query) } }

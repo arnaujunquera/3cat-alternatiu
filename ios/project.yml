@@ -12,8 +12,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         PRODUCT_BUNDLE_IDENTIFIER: cat.ona.player
         SWIFT_VERSION: "5.0"
-        MARKETING_VERSION: 0.7.0
-        CURRENT_PROJECT_VERSION: 7
+        MARKETING_VERSION: 0.7.1
+        CURRENT_PROJECT_VERSION: 8
         TARGETED_DEVICE_FAMILY: "1,2"
     info:
       path: Info.plist

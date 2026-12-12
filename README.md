@@ -2,7 +2,7 @@
 
 Ona és una aplicació privada i no oficial per seguir els directes i els continguts a la carta de 3Cat a Android 8 o posterior i a iOS 16 o posterior.
 
-**[Descarrega Ona 0.7.0 per a Android](https://github.com/arnaujunquera/3cat-alternatiu/releases/download/v0.7.0/Ona.apk)** amb el compte que té accés al repositori. Obre l’APK al mòbil i, si Android ho demana, permet la instal·lació des de l’aplicació amb què l’has obert. Si ja tens la 0.4.0, tria **Actualitza**. Les versions antigues amb signatura de depuració requereixen desinstal·lar-les primer, cosa que esborra les dades locals.
+**[Descarrega Ona 0.7.1 per a Android](https://github.com/arnaujunquera/3cat-alternatiu/releases/download/v0.7.1/Ona.apk)** amb el compte que té accés al repositori. Obre l’APK al mòbil i, si Android ho demana, permet la instal·lació des de l’aplicació amb què l’has obert. Si tens la 0.4.0 o posterior, tria **Actualitza**. Les versions antigues amb signatura de depuració requereixen desinstal·lar-les primer, cosa que esborra les dades locals.
 
 ## Escoltar i mirar
 
@@ -15,7 +15,7 @@ Ona és una aplicació privada i no oficial per seguir els directes i els contin
 
 ## Catàleg i represa
 
-A **Cerca al catàleg**, tria televisió o ràdio i pòdcasts. Hi trobaràs els últims episodis i podràs cercar per títol o per programa. Toca un programa per veure’n els episodis i **Més resultats** per continuar explorant.
+A **Cerca al catàleg**, tria televisió o ràdio i pòdcasts. Hi trobaràs els últims episodis i podràs cercar per títol o per programa. Les miniatures i el nom del programa ajuden a identificar cada contingut. Si 3Cat només indica el canal, Ona el mostra amb l’etiqueta «Canal». Toca un programa per llegir-ne la sinopsi i veure’n els episodis i **Més resultats** per continuar explorant.
 
 **Continua** mostra primer el contingut més recent que has deixat a mitges. Toca’l per reprendre’l. El progrés es desa en aquest dispositiu i els episodis acabats desapareixen de la llista.
 
